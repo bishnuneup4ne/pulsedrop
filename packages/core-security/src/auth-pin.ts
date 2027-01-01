@@ -31,7 +31,23 @@ export interface PairingAuthOptions {
 interface LockRecord { failures: number; lockedUntil: number }
 const BACKOFF_MS = [30_000, 120_000, 600_000, 1_800_000, 3_600_000];
 
+/**
+ * Proof of PIN/ticket knowledge inside an established E2EE channel, so the
+ * secret itself never crosses the wire (a passive LAN sniffer previously
+ * learned the PIN from the plaintext auth request). proofKey must be
+ * session-bound (derived from the handshake secret); without it the proof
+ * cannot be brute-forced offline.
+ */
+export function computePairingProof(
+  kind: 'pin' | 'ticket', secret: string, proofKey: Buffer,
+): Buffer {
+  return crypto.createHmac('sha256', proofKey)
+    .update(`bylane-v2-${kind}-proof\0`).update(secret).digest();
+}
+
 export class PairingAuthGuard {
+  #pinPlain = '';
+  #ticketPlain = '';
   #pinHash: Buffer = Buffer.alloc(0);
   #salt: Buffer = Buffer.alloc(0);
   #qrTokenHash: Buffer = Buffer.alloc(0);
@@ -81,6 +97,8 @@ export class PairingAuthGuard {
     this.#pinHash.fill(0);
     this.#qrTokenHash.fill(0);
     this.#salt = salt;
+    this.#pinPlain = pin;
+    this.#ticketPlain = qrToken.toString('base64url');
     this.#pinHash = pinHash;
     this.#qrTokenHash = qrTokenHash;
     this.#globalFailures = 0;
@@ -151,7 +169,23 @@ export class PairingAuthGuard {
     });
   }
 
+  /** Verify an in-channel pairing proof; same lockout accounting as
+   *  verifyPin/verifyQrToken. The secret never leaves either side. */
+  verifyProof(ip: string, kind: 'pin' | 'ticket', proof: Buffer, proofKey: Buffer): Promise<boolean> {
+    return this.#enqueue(async () => {
+      this.#assertNotLocked(ip);
+      const secret = kind === 'pin' ? this.#pinPlain : this.#ticketPlain;
+      const expected = computePairingProof(kind, secret, proofKey);
+      const ok = proof.length === expected.length && crypto.timingSafeEqual(proof, expected);
+      expected.fill(0);
+      if (!ok) { await this.#recordFailure(ip); return false; }
+      this.#recordSuccess(ip);
+      return true;
+    });
+  }
+
   wipe(): void {
+    this.#pinPlain = ''; this.#ticketPlain = '';
     this.#pinHash.fill(0); this.#qrTokenHash.fill(0); this.#salt.fill(0);
     this.#expiresAt = 0; this.#ipLocks.clear();
   }

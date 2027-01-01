@@ -19,22 +19,28 @@ not interoperate with the Android app's current protocol yet (Phase 3).
 
 1. `GET /api/v1/health`, `GET /api/v1/capabilities` — unauthenticated,
    LAN-scope + Host-allowlist guarded (DNS-rebinding defence).
-2. `POST /api/v1/auth/pin` `{pin}` or `POST /api/v1/auth/ticket`
-   `{ticket}` — ticket is the 256-bit QR token, carried in the URL
-   fragment (`#k=...`) by the host UI so it never reaches logs/Referers.
-   Sets `bl_session` cookie (HttpOnly, SameSite=Strict), returns CSRF token.
-3. `POST /api/v1/handshake` — client sends suite id, X-Wing public key,
-   ML-DSA-65+Ed25519 identity keys, and a dual signature over them.
-   Server encapsulates, derives directional session keys bound to a
+2. `POST /api/v1/handshake` **first** — client sends suite id, X-Wing
+   public key, ML-DSA-65+Ed25519 identity keys, and a dual signature over
+   them. Server encapsulates, derives directional session keys bound to a
    transcript hash that includes both identity key pairs, dual-signs the
-   transcript, and returns ciphertext + SAS. Client verifies the server
-   signature and that both sides derived the same SAS.
+   transcript, and returns ciphertext + SAS + session cookie/CSRF token.
+   Client verifies the server signature and that both sides derived the
+   same SAS. The session is unauthenticated at this point (5 min TTL).
+3. `POST /api/v1/auth/prove` `{kind: "pin"|"ticket", proof}` — the PIN or
+   256-bit QR ticket (carried in the URL fragment `#k=...` by the host UI)
+   is proven by HMAC under the session key, so the secret never crosses
+   the wire and a passive sniffer cannot brute-force it offline. Same
+   lockout accounting as direct verification. Every later request is
+   HMAC-signed (`x-bylane-auth`) under the session key, so a sniffed
+   cookie/CSRF token alone is useless.
 4. **SAS confirmation gate** — transfers are refused (`403
    SAS_UNCONFIRMED`) until the host confirms the code and the client calls
    `confirmSas()`. This is the MITM defence; skipping it voids the
    identity binding.
-5. `POST /api/v1/transfers` — manifest `{files:[{relPath,size,sha256,
-   chunkSize}]}`. Paths are validated against the inbox at manifest time.
+5. `POST /api/v1/transfers` — manifest sealed as an AEAD frame
+   (`fileIndex=254`), so filenames/sizes/hashes never cross the wire in
+   plaintext. Paths are validated against the inbox at manifest time;
+   overlapping paths are rejected.
 6. `PUT /api/v1/transfers/:id/files/:idx/chunks/:n` — raw AEAD frame
    (see core-security `aead-chunk.ts`; per-transfer keys, deterministic
    nonces). Duplicate identical chunk = idempotent `200`; duplicate with
@@ -44,7 +50,7 @@ not interoperate with the Android app's current protocol yet (Phase 3).
    staged file, then commits atomically with auto-rename conflicts
    (`file (1).ext`). Integrity failure saves nothing to the inbox.
 8. `GET /api/v1/transfers/:id`, `DELETE /api/v1/transfers/:id` (purges
-   staging), `POST /api/v1/text` (E2EE text snippet, ≤1 MiB),
+   staging), `POST /api/v1/text` (E2EE text snippet, ≤1 MiB, replay-rejected),
    `POST /api/v1/auth/logout`.
 
 Errors use `{error:{code,message,retryable,retryAfterMs?}}`.
@@ -54,12 +60,17 @@ Errors use `{error:{code,message,retryable,retryAfterMs?}}`.
 - Plain HTTP on the LAN is assumed hostile: confidentiality/integrity come
   from the X-Wing E2EE layer, not the transport. (TLS 1.3 with
   `X25519MLKEM768` is defence-in-depth for Phase 3, not a requirement.)
-- Authenticate before reading bodies; JSON ≤128 KiB, chunk bodies bounded
-  by negotiated chunk size; max 3 active transfers per session.
+- JSON ≤128 KiB, chunk bodies bounded by negotiated chunk size with a
+  global concurrency semaphore; max 3 active transfers per session
+  (slot reserved synchronously), session cap, declared-bytes quota,
+  request/header timeouts.
 - Disguised executables (magic bytes vs extension) are flagged in chunk
   and status responses and audited; `blockDisguisedExecutables` makes
   completion refuse them.
-- Every auth/transfer/spoof event goes to the HMAC hash-chained audit log.
+- Handshake, pairing, SAS confirmation, transfer, text, logout and spoof
+  events go to the HMAC hash-chained audit log; append failures are logged
+  to stderr, never swallowed. Persist `auditSalt` and the server identity
+  across restarts or the chain/identity cannot verify.
 
 ## Not yet
 

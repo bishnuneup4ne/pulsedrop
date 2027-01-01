@@ -25,8 +25,8 @@ after(async () => {
 
 async function pairedClient(): Promise<ByLaneClient> {
   const client = new ByLaneClient(base);
-  await client.authPin(server.pairing.pin);
   const hs = await client.handshake();
+  await client.authPin(server.pairing.pin);
   assert.match(hs.sasPhrase, /^[a-z]+-[a-z]+-[a-z]+$/);
   assert.match(hs.sasPin, /^\d{6}$/);
   client.confirmSas();
@@ -56,8 +56,10 @@ test('unauthenticated transfer is refused; wrong PIN is refused', async () => {
   });
   assert.equal(res.status, 401);
   const client = new ByLaneClient(base);
+  await client.handshake();
   const wrong = server.pairing.pin === '000000' ? '111111' : '000000';
   await assert.rejects(() => client.authPin(wrong), /401/);
+  await await client.close();
 });
 
 test('end-to-end encrypted multi-chunk file transfer', async () => {
@@ -67,7 +69,7 @@ test('end-to-end encrypted multi-chunk file transfer', async () => {
   assert.equal(result.status, 'done');
   const saved = await fs.readFile(path.join(inbox, 'photos', 'cat.bin'));
   assert.ok(saved.equals(data));
-  client.close();
+  await client.close();
 });
 
 test('empty file and conflict auto-rename', async () => {
@@ -76,16 +78,16 @@ test('empty file and conflict auto-rename', async () => {
   assert.equal((await fs.readFile(path.join(inbox, 'note.txt'))).length, 0);
   await client.sendBuffer('note.txt', Buffer.from('second'));
   assert.equal(await fs.readFile(path.join(inbox, 'note (1).txt'), 'utf8'), 'second');
-  client.close();
+  await client.close();
 });
 
 test('SAS gate: transfer refused until host confirms', async () => {
   const client = new ByLaneClient(base);
-  await client.authPin(server.pairing.pin);
   await client.handshake();
+  await client.authPin(server.pairing.pin);
   client.confirmSas(); // client side only; host has not confirmed
   await assert.rejects(() => client.sendBuffer('x.bin', Buffer.from('hi')), /SAS_UNCONFIRMED/);
-  client.close();
+  await client.close();
 });
 
 test('path traversal manifest is rejected before upload', async () => {
@@ -98,7 +100,7 @@ test('path traversal manifest is rejected before upload', async () => {
     () => client.sendBuffer('.ssh/authorized_keys', Buffer.from('x')),
     /PATH_TRAVERSAL|400/,
   );
-  client.close();
+  await client.close();
 });
 
 test('disguised executable is flagged', async () => {
@@ -107,23 +109,54 @@ test('disguised executable is flagged', async () => {
   const result = await client.sendBuffer('report.pdf', elf, 64 * 1024);
   const files = result.files as Record<string, unknown>[];
   assert.equal(files[0]?.warning, 'Disguised File Warning');
-  client.close();
+  await client.close();
 });
 
 test('text drop is E2EE and arrives', async () => {
   const client = await pairedClient();
   await client.sendText('hello from the LAN');
   assert.ok(server.receivedTexts.includes('hello from the LAN'));
-  client.close();
+  await client.close();
 });
 
 test('QR ticket auth works', async () => {
   const client = new ByLaneClient(base);
-  await client.authTicket(server.pairing.qrFragmentToken);
   const hs = await client.handshake();
+  await client.authTicket(server.pairing.qrFragmentToken);
   client.confirmSas();
   server.confirmSas(hs.sessionId);
   const result = await client.sendBuffer('ticket.bin', Buffer.from('via qr'));
   assert.equal(result.status, 'done');
-  client.close();
+  await client.close();
+});
+
+test('multi-file transfer: each file bound to its own AEAD key space', async () => {
+  const client = await pairedClient();
+  const a = crypto.randomBytes(200_000);
+  const b = crypto.randomBytes(200_000);
+  const result = await client.sendFiles([
+    { relPath: 'multi/a.bin', data: a },
+    { relPath: 'multi/b.bin', data: b },
+  ], 64 * 1024);
+  assert.equal(result.status, 'done');
+  assert.ok((await fs.readFile(path.join(inbox, 'multi', 'a.bin'))).equals(a));
+  assert.ok((await fs.readFile(path.join(inbox, 'multi', 'b.bin'))).equals(b));
+  await client.close();
+});
+
+test('overlapping manifest paths are rejected', async () => {
+  const client = await pairedClient();
+  await assert.rejects(() => client.sendFiles([
+    { relPath: 'overlap', data: Buffer.from('x') },
+    { relPath: 'overlap/inner.txt', data: Buffer.from('y') },
+  ]), /overlapping/);
+  await client.close();
+});
+
+test('handshake without PIN proof cannot transfer', async () => {
+  const client = new ByLaneClient(base);
+  await client.handshake();
+  client.confirmSas();
+  await assert.rejects(() => client.sendBuffer('x.bin', Buffer.from('hi')), /prove the PIN/);
+  await client.close();
 });

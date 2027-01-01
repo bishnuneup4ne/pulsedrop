@@ -12,8 +12,8 @@ await server.start();
 console.log('PIN', server.pairing.pin); // show in host UI / QR
 
 const client = new ByLaneClient('http://192.168.1.24:53321');
-await client.authPin(server.pairing.pin);
 const { sasPhrase, sessionId } = await client.handshake();
+await client.authPin(server.pairing.pin); // HMAC proof; PIN never sent
 // Show sasPhrase on both screens; user confirms they match:
 client.confirmSas();
 server.confirmSas(sessionId);
