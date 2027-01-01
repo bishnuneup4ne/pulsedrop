@@ -43,7 +43,7 @@ grep -q "Gradle $gradle_version" README.md \
 
 # AboutScreen lists runtime dependency versions for licence attribution; they must match
 # gradle/libs.versions.toml, the single source of truth the build resolves from.
-about_screen=app/src/main/java/com/pulsedrop/app/ui/screens/AboutScreen.kt
+about_screen=app/src/main/java/com/bylane/app/ui/screens/AboutScreen.kt
 for key in coreKtx activityCompose composeBom lifecycleRuntimeKtx roomRuntime \
     kotlinxCoroutinesAndroid coilCompose okhttp nanohttpd bouncycastle zxing \
     zxingAndroidEmbedded conscrypt biometric; do
