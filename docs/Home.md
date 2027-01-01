@@ -71,8 +71,8 @@ The phone hosting the room can be any one phone — nobody else has to start a s
 - Package: `com.pulsedrop.app` · this tree: versionName `2.2.0`, versionCode `15`
 - minSdk 24 / targetSdk 36 · Kotlin + Jetpack Compose · NanoHTTPD embedded server
 - License: PolyForm Noncommercial 1.0.0 (see `LICENSE` in the repository)
-- Source: https://github.com/bishnuneup4ne/pulsedrop
-- Releases: https://github.com/bishnuneup4ne/pulsedrop/releases
+- Source: https://github.com/bishnuneup4ne/bylane
+- Releases: https://github.com/bishnuneup4ne/bylane/releases
 
 ## What is not claimed
 

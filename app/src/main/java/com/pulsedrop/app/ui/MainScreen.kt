@@ -649,7 +649,7 @@ fun MainScreen(viewModel: MainViewModel) {
                                         context.startActivity(
                                             android.content.Intent(
                                                 android.content.Intent.ACTION_VIEW,
-                                                android.net.Uri.parse("https://github.com/bishnuneup4ne/pulsedrop/issues/new")
+                                                android.net.Uri.parse("https://github.com/bishnuneup4ne/bylane/issues/new")
                                             )
                                         )
                                     } catch (_: Exception) {

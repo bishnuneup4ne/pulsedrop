@@ -6,7 +6,7 @@
 > "Keeping up to date" section of the README. To install the very first copy, follow these steps.
 
 1. Download `app-release.apk` from the
-   [latest release](https://github.com/bishnuneup4ne/pulsedrop/releases). Every release
+   [latest release](https://github.com/bishnuneup4ne/bylane/releases). Every release
    attaches exactly one APK and it is always named `app-release.apk`, so the release *tag*
    is what tells versions apart, not the filename.
 2. Open the APK and allow "install unknown apps" for your browser/file manager if prompted.

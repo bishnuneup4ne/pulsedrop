@@ -178,7 +178,7 @@ itself is not user-configurable today: 8080 for HTTP, 8081 for the secure browse
 
 ## Still stuck?
 
-Open an issue: https://github.com/bishnuneup4ne/pulsedrop/issues — include the app version
+Open an issue: https://github.com/bishnuneup4ne/bylane/issues — include the app version
 (**About PulseDrop** shows it), Android version, and what you expected vs what happened.
 **Devices** → a device → copy diagnostics gives the per-peer detail, and a transfer's details
 screen gives its full timeline.

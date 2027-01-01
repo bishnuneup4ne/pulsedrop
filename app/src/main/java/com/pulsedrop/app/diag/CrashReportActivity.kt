@@ -44,7 +44,7 @@ class CrashReportActivity : ComponentActivity() {
 
     companion object {
         const val EXTRA_REPORT = "com.pulsedrop.app.extra.CRASH_REPORT"
-        private const val ISSUE_URL = "https://github.com/bishnuneup4ne/pulsedrop/issues/new"
+        private const val ISSUE_URL = "https://github.com/bishnuneup4ne/bylane/issues/new"
         private const val DIR = "crashes"
 
         /**

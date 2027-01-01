@@ -208,7 +208,7 @@ class AboutScreenTest {
     @Test
     fun everyLinkUrlIsOneThisProjectOrItsLicensesActuallyName() {
         assertTrue(ABOUT_LINKS.all {
-            it.url.startsWith("https://github.com/bishnuneup4ne/pulsedrop") ||
+            it.url.startsWith("https://github.com/bishnuneup4ne/bylane") ||
                     it.url.startsWith("https://polyformproject.org/licenses/noncommercial") ||
                     it.url == "https://www.apache.org/licenses/LICENSE-2.0"
         })
