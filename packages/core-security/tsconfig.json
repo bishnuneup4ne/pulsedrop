@@ -1,0 +1,1 @@
+{"compilerOptions":{"erasableSyntaxOnly":true,"module":"NodeNext","moduleResolution":"NodeNext","noUncheckedIndexedAccess":true,"skipLibCheck":true,"strict":true,"target":"ES2024","types":["node"]},"include":["src/**/*.ts","test/**/*.ts"]}
