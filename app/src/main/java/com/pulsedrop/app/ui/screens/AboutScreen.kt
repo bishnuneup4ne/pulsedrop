@@ -77,7 +77,7 @@ internal val OPEN_SOURCE_DEPS: List<OpenSourceDep> = listOf(
     OpenSourceDep("Coil", "io.coil-kt:coil-compose", "2.7.0", "Apache-2.0"),
     OpenSourceDep("OkHttp", "com.squareup.okhttp3:okhttp", "4.10.0", "Apache-2.0"),
     OpenSourceDep("NanoHTTPD", "org.nanohttpd:nanohttpd", "2.3.1", "BSD-3-Clause"),
-    OpenSourceDep("Bouncy Castle PKIX", "org.bouncycastle:bcpkix-jdk18on", "1.78.1", "Bouncy Castle Licence"),
+    OpenSourceDep("Bouncy Castle PKIX", "org.bouncycastle:bcpkix-jdk18on", "1.87", "Bouncy Castle Licence"),
     OpenSourceDep("ZXing core", "com.google.zxing:core", "3.5.3", "Apache-2.0"),
     OpenSourceDep("ZXing Android Embedded", "com.journeyapps:zxing-android-embedded", "4.3.0", "Apache-2.0")
 )
