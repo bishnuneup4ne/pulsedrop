@@ -22,7 +22,7 @@ import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.ContentPaste
-import androidx.compose.material.icons.filled.FolderSync
+import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.VerifiedUser
@@ -380,7 +380,7 @@ fun SettingsSheet(
             LaneRowDivider(insetStart = 52)
             LaneRow(
                 title = "Watch-folder auto-sync",
-                icon = Icons.Default.FolderSync,
+                icon = Icons.Default.Sync,
                 subtitle = "Needs folder-sync protocol support — not in this build yet",
                 onClick = { protocolNote = "Watch-folder auto-sync needs a folder-sync protocol between devices, which this build does not have yet. Nothing is synced in the background." },
                 modifier = Modifier.testTag("settings_watch_folder")

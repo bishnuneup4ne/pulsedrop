@@ -770,6 +770,8 @@ fun MainScreen(viewModel: MainViewModel) {
                         appLockEnabled = appLockEnabled,
                         onAppLockChange = setAppLock,
                         onOpenServer = { selectSection(LaneSection.HOME) },
+                        onOpenRooms = { selectSection(LaneSection.MESSAGES) },
+                        onOpenClipboard = { selectSection(LaneSection.MESSAGES) },
                         onOpenNotifications = { selectSection(LaneSection.NOTIFICATIONS) },
                         onOpenHelp = { selectSection(LaneSection.HELP) },
                         onOpenAbout = { selectSection(LaneSection.ABOUT) }
