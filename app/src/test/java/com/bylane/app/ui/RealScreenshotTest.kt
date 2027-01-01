@@ -1,6 +1,9 @@
 package com.bylane.app.ui
 
 import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.view.View
+import androidx.activity.ComponentActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,10 +16,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.asAndroidBitmap
-import androidx.compose.ui.test.captureToImage
-import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.unit.dp
 import com.bylane.app.model.ClipMessage
 import com.bylane.app.model.PairedDevice
@@ -38,6 +38,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowLooper
 import java.io.File
 import java.io.FileOutputStream
 
@@ -46,18 +47,44 @@ import java.io.FileOutputStream
  * main, captured for John. Sample data only; no GitHub writes.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36], qualifiers = "w390dp-h844dp")
+@Config(sdk = [36], qualifiers = "w390dp-h844dp-xhdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class RealScreenshotTest {
 
     @get:Rule
-    val compose = createComposeRule()
+    val compose = createAndroidComposeRule<ComponentActivity>()
 
     private val outDir = File(System.getenv("BYLANE_SCREENSHOT_DIR") ?: "screenshots/real")
 
+    /** Freeze the Compose clock before composition so infinite animations
+     *  (radar pulse, scanning, live-transfer shimmer) can never keep the
+     *  test busy — that is what made captureToImage() time out after 2s. */
+    private fun show(content: @Composable () -> Unit) {
+        compose.mainClock.autoAdvance = false
+        compose.setContent(content)
+    }
+
     private fun capture(name: String) {
-        compose.waitForIdle()
-        val bitmap = compose.onRoot().captureToImage().asAndroidBitmap()
+        // Advance a fixed amount of frame time manually, then idle the
+        // main looper. No waitForIdle()/captureToImage(): both block on
+        // Compose idleness, which infinite animations never reach.
+        compose.mainClock.advanceBy(1_000)
+        ShadowLooper.idleMainLooper()
+        val activity = compose.activity
+        val decor = activity.window.decorView
+        val density = activity.resources.displayMetrics.density
+        val width = (390 * density).toInt()
+        val height = (844 * density).toInt()
+        decor.measure(
+            View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY)
+        )
+        decor.layout(0, 0, width, height)
+        ShadowLooper.idleMainLooper()
+        // Robolectric NATIVE graphics: drawing the decor view to a Canvas
+        // rasterizes the real Compose UI without any idle wait.
+        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        decor.draw(Canvas(bitmap))
         outDir.mkdirs()
         FileOutputStream(File(outDir, name)).use { out ->
             bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
@@ -96,7 +123,7 @@ class RealScreenshotTest {
 
     @Test
     fun home() {
-        compose.setContent {
+        show {
             Phone(LaneSection.HOME) {
                 HomeScreen(
                     serverState = UiServerState(
@@ -134,7 +161,7 @@ class RealScreenshotTest {
 
     @Test
     fun files() {
-        compose.setContent {
+        show {
             Phone(LaneSection.FILES) {
                 SendScreen(
                     selectedFiles = emptyList(),
@@ -156,7 +183,7 @@ class RealScreenshotTest {
     @Test
     fun messages() {
         val now = System.currentTimeMillis()
-        compose.setContent {
+        show {
             Phone(LaneSection.MESSAGES) {
                 ChatScreen(
                     messages = listOf(
@@ -185,7 +212,7 @@ class RealScreenshotTest {
 
     @Test
     fun settings() {
-        compose.setContent {
+        show {
             Phone(LaneSection.SETTINGS) {
                 Column(modifier = Modifier.fillMaxSize()) {
                     Text(
