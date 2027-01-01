@@ -22,11 +22,34 @@ object ConscryptProvider {
     fun shouldInstall(existingProviderNames: List<String>): Boolean =
         existingProviderNames.firstOrNull()?.equals("Conscrypt", ignoreCase = true) != true
 
+    /**
+     * True on a host JVM running the unit tests, never on a device: Robolectric is a
+     * testImplementation dependency, so its classes are not in the APK. Checked by name
+     * (without initialising the class) so production code gains no test dependency.
+     *
+     * Skipping there matters twice over. The bundled conscrypt-android native library
+     * is built for Android ABIs and cannot load on the host JVM, and Robolectric has
+     * already installed its own JVM Conscrypt provider before Application.onCreate
+     * runs — inserting a second one from the app classloader would shadow it in the
+     * JVM-global provider list and break later JCA/SSL lookups in unrelated tests.
+     */
+    internal fun isUnitTestEnvironment(): Boolean = try {
+        Class.forName("org.robolectric.Robolectric", false, javaClass.classLoader)
+        true
+    } catch (_: Throwable) {
+        false
+    }
+
     /** Returns true if bundled Conscrypt is now the first provider. */
     fun install(): Boolean {
+        if (isUnitTestEnvironment()) return false
         return try {
             val names = Security.getProviders().map { it.name }
             if (!shouldInstall(names)) return true
+            // Ask before constructing/inserting: newProvider() throws
+            // UnsatisfiedLinkError when the native library cannot load, and a
+            // provider must never be left half-registered at position 1.
+            if (!Conscrypt.isAvailable()) return false
             Security.insertProviderAt(Conscrypt.newProvider(), 1) != -1
         } catch (_: Throwable) {
             // UnsatisfiedLinkError / NoClassDefFoundError on exotic devices:

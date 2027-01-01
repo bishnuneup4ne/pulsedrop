@@ -27,13 +27,24 @@ object BiometricGate {
 
     enum class Decision { ALLOW, PROMPT, DENY_UNAVAILABLE }
 
+    // androidx.biometric values, spelled as literals so the pure logic below never
+    // class-loads BiometricManager: these run in plain JUnit (no Robolectric, no
+    // hardware, no AndroidKeyStore), where touching the androidx class — whose
+    // constants chain into android.hardware.biometrics stubs — is not safe to
+    // rely on. BIOMETRIC_SUCCESS = 0; Authenticators.BIOMETRIC_STRONG = 0x000F,
+    // BIOMETRIC_WEAK = 0x00FF, DEVICE_CREDENTIAL = 0x8000.
+    private const val BIOMETRIC_SUCCESS = 0
+    private const val AUTHENTICATOR_STRONG = 0x000F
+    private const val AUTHENTICATOR_WEAK = 0x00FF
+    private const val AUTHENTICATOR_DEVICE_CREDENTIAL = 0x8000
+
     /**
      * [canAuthenticateCode] is a BiometricManager.BIOMETRIC_* result code,
      * passed as an Int so this stays testable without Android.
      */
     fun decide(lockEnabled: Boolean, canAuthenticateCode: Int): Decision {
         if (!lockEnabled) return Decision.ALLOW
-        return if (canAuthenticateCode == BiometricManager.BIOMETRIC_SUCCESS) {
+        return if (canAuthenticateCode == BIOMETRIC_SUCCESS) {
             Decision.PROMPT
         } else {
             Decision.DENY_UNAVAILABLE
@@ -46,10 +57,9 @@ object BiometricGate {
      * only weak biometrics are available through the compat prompt.
      */
     fun authenticatorsForSdk(sdkInt: Int): Int = when {
-        sdkInt >= 30 -> BiometricManager.Authenticators.BIOMETRIC_STRONG or
-            BiometricManager.Authenticators.DEVICE_CREDENTIAL
-        sdkInt >= 28 -> BiometricManager.Authenticators.BIOMETRIC_STRONG
-        else -> BiometricManager.Authenticators.BIOMETRIC_WEAK
+        sdkInt >= 30 -> AUTHENTICATOR_STRONG or AUTHENTICATOR_DEVICE_CREDENTIAL
+        sdkInt >= 28 -> AUTHENTICATOR_STRONG
+        else -> AUTHENTICATOR_WEAK
     }
 
     /** Whether a negative ("Cancel") button is required for this SDK/authenticator set. */
