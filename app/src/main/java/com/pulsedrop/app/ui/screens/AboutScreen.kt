@@ -68,7 +68,7 @@ internal data class OpenSourceDep(
 
 /** The runtime libraries this APK declares, with the license each project states for itself. */
 internal val OPEN_SOURCE_DEPS: List<OpenSourceDep> = listOf(
-    OpenSourceDep("AndroidX Core", "androidx.core:core-ktx", "1.19.1", "Apache-2.0"),
+    OpenSourceDep("AndroidX Core", "androidx.core:core-ktx", "1.18.0", "Apache-2.0"),
     OpenSourceDep("Activity Compose", "androidx.activity:activity-compose", "1.10.1", "Apache-2.0"),
     OpenSourceDep("Jetpack Compose & Material 3", "androidx.compose (BOM)", "2024.09.00", "Apache-2.0"),
     OpenSourceDep("Lifecycle", "androidx.lifecycle", "2.8.7", "Apache-2.0"),
