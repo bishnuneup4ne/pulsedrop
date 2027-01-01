@@ -1,4 +1,4 @@
-# ByLane wire protocol v3 (Phase 2)
+# ByLane wire protocol v3 (Phases 2, 5–8)
 
 Implemented by `packages/server` on top of `packages/core-security`.
 This is the first protocol version with post-quantum hybrid E2EE; it does
@@ -49,9 +49,25 @@ not interoperate with the Android app's current protocol yet (Phase 3).
 7. `POST /api/v1/transfers/:id/complete` — verifies SHA-256 of every
    staged file, then commits atomically with auto-rename conflicts
    (`file (1).ext`). Integrity failure saves nothing to the inbox.
-8. `GET /api/v1/transfers/:id`, `DELETE /api/v1/transfers/:id` (purges
-   staging), `POST /api/v1/text` (E2EE text snippet, ≤1 MiB, replay-rejected),
+8. `GET /api/v1/transfers/:id` (status incl. per-file chunk bitmap),
+   `DELETE /api/v1/transfers/:id` (purges staging),
+   `POST /api/v1/text` (E2EE text snippet, ≤1 MiB, replay-rejected),
    `POST /api/v1/auth/logout`.
+9. **Resume (Phase 7)** — manifest, bitmap and frame hashes persist to
+   `staging/<id>/transfer.json` on create and every chunk. After a server
+   restart, active transfers reload unclaimed; a new authed+SAS session
+   claims one via `POST /api/v1/transfers/:id/resume` (refused while the
+   owning session is alive) and uploads only the missing chunks. Chunks
+   are re-encrypted under the new session keys — the old keys are gone.
+10. **Downloads (Phase 8)** — host `shareFile()` registers a file;
+    `GET /api/v1/shares/:id` returns the manifest sealed S2C
+    (`fileIndex=253`), `GET /api/v1/shares/:id/chunks/:n` returns AEAD
+    frames (S2C, `fileIndex=0`). Both signed + authed + SAS-gated.
+    Client verifies SHA-256 before the file lands; never overwrites.
+11. **Discovery (Phase 6)** — mDNS/DNS-SD `_bylane._tcp.local`
+    PTR/SRV/TXT/A announcements; best-effort, manual host:port always works.
+12. **CLI (Phase 5)** — `packages/cli`: `serve` / `send` / `text` /
+    `download` / `peers`.
 
 Errors use `{error:{code,message,retryable,retryAfterMs?}}`.
 
@@ -74,6 +90,8 @@ Errors use `{error:{code,message,retryable,retryAfterMs?}}`.
 
 ## Not yet
 
-Browser Web Worker client, discovery (mDNS), resume across server
-restart (bitmap is in-memory), download direction, rooms/broadcast,
-relay, Android integration.
+Rooms/broadcast, relay, Android protocol-v3 client, guest web UI.
+Known limits: resume claim trusts any authed+SAS peer who knows the
+transferId after a restart (UUID is the capability); shares are
+in-memory and die with the server process; mDNS is unauthenticated
+(discovery only — pairing still requires PIN proof + SAS).

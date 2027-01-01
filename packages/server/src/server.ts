@@ -8,12 +8,13 @@ import {
   PairingAuthGuard, AuditChain, checkRequestGuard, applySecurityHeaders,
   generateXWingKeyPair, xwingEncapsulate, deriveSessionKeys, transcriptHash,
   generateDualIdentity, signDual, verifyDual, suiteById,
-  decryptChunk, resolveSafeDestination, detectDisguisedExecutable,
+  decryptChunk, encryptChunk, resolveSafeDestination, detectDisguisedExecutable,
   commitStagedFile, createChunkBitmap, markChunkDone, isChunkDone,
   countChunksDone, FLAG_FINAL,
   type SuiteSpec, type DualIdentityKeys, type SessionKeys,
   type PairingCredentials, type ChunkBitmap,
 } from '../../core-security/src/index.ts';
+import { announcePeer, type Announcer } from './discovery.ts';
 
 // ByLane Phase 2 server, protocol v3 (docs/Protocol-V3.md).
 // Review-hardened flow: handshake FIRST (X-Wing E2EE), then PIN/ticket is
@@ -39,6 +40,8 @@ export interface ByLaneServerOptions {
   maxTransferBytes?: number;
   maxSessions?: number;
   sessionTtlMs?: number;
+  /** Announce via mDNS (_bylane._tcp) while running. Best-effort. */
+  announce?: boolean;
 }
 
 interface Session {
@@ -81,6 +84,13 @@ interface Transfer {
 const JSON_LIMIT = 128 * 1024;
 const MANIFEST_FILE_INDEX = 254;
 const TEXT_FILE_INDEX = 255;
+const SHARE_MANIFEST_FILE_INDEX = 253;
+
+export interface ShareInfo {
+  shareId: string; name: string; size: number; sha256: string;
+  chunkSize: number; totalChunks: number;
+}
+interface Share extends ShareInfo { filePath: string }
 const b64 = (b: Buffer) => b.toString('base64');
 const unb64 = (s: unknown): Buffer => {
   if (typeof s !== 'string') throw new HttpError(400, 'BAD_REQUEST', 'expected base64 string');
@@ -115,6 +125,8 @@ export class ByLaneServer {
   #chunkSlots = 8;
   #chunkWaiters: (() => void)[] = [];
   #seenTextFrames = new Set<string>();
+  #shares = new Map<string, Share>();
+  #announcer: Announcer | undefined;
   receivedTexts: string[] = [];
   port = 0;
 
@@ -127,7 +139,7 @@ export class ByLaneServer {
       maxFileBytes: 100 * 1024 * 1024 * 1024,
       maxTransferBytes: 100 * 1024 * 1024 * 1024,
       maxSessions: 32,
-      sessionTtlMs: 30 * 60_000,
+      sessionTtlMs: 30 * 60_000, announce: false,
       ...options,
     };
     this.#identity = options.identity ?? generateDualIdentity();
@@ -157,6 +169,7 @@ export class ByLaneServer {
     await fs.mkdir(this.#opts.stagingDir, { recursive: true, mode: 0o700 });
     await this.#guard.ready();
     await this.#audit.ready();
+    await this.#restoreTransfers();
     this.#http = http.createServer((req, res) => {
       this.#handle(req, res).catch((err) => this.#sendError(res, err));
     });
@@ -182,10 +195,19 @@ export class ByLaneServer {
       this.#allowedHosts.add(h.toLowerCase());
       if (!h.includes(':')) this.#allowedHosts.add(`${h}:${this.port}`.toLowerCase());
     }
+    if (this.#opts.announce) {
+      try {
+        this.#announcer = await announcePeer({ alias: this.#opts.alias, port: this.port });
+      } catch (err) {
+        console.error('bylane mDNS announce failed (continuing without discovery):', err);
+      }
+    }
     return { host: this.#opts.host, port: this.port };
   }
 
   async stop(): Promise<void> {
+    await this.#announcer?.close().catch(() => undefined);
+    this.#announcer = undefined;
     for (const s of this.#sessions.values()) s.keys.zeroize();
     this.#sessions.clear();
     this.#guard.wipe();
@@ -212,6 +234,34 @@ export class ByLaneServer {
     return [...this.#sessions.values()].filter((s) => s.authed).map((s) => ({
       id: s.id, sasPhrase: s.sasPhrase, sasPin: s.sasPin, confirmed: s.sasConfirmed,
     }));
+  }
+
+  /** Host shares a local file for download by authed+SAS-confirmed peers. */
+  async shareFile(filePath: string, chunkSize = 4 * 1024 * 1024): Promise<ShareInfo> {
+    if (!Number.isSafeInteger(chunkSize) || chunkSize < 64 * 1024 || chunkSize > 16 * 1024 * 1024) {
+      throw new RangeError('chunkSize must be 64 KiB..16 MiB');
+    }
+    const stat = await fs.stat(filePath);
+    if (!stat.isFile()) throw new Error(`not a file: ${filePath}`);
+    const hash = crypto.createHash('sha256');
+    for await (const data of createReadStream(filePath)) hash.update(data as Buffer);
+    const share: Share = {
+      shareId: crypto.randomUUID(),
+      filePath: path.resolve(filePath),
+      name: path.basename(filePath),
+      size: stat.size,
+      sha256: hash.digest('hex'),
+      chunkSize,
+      totalChunks: stat.size === 0 ? 0 : Math.ceil(stat.size / chunkSize),
+    };
+    this.#shares.set(share.shareId, share);
+    const { filePath: _fp, ...info } = share;
+    return info;
+  }
+
+  unshare(shareId: string): boolean { return this.#shares.delete(shareId); }
+  listShares(): ShareInfo[] {
+    return [...this.#shares.values()].map(({ filePath: _fp, ...info }) => info);
   }
 
   // ---- plumbing -----------------------------------------------------------
@@ -346,11 +396,22 @@ export class ByLaneServer {
       return this.#sendJson(res, 200, { ok: true });
     }
     if (route === 'POST /api/v1/transfers') return this.#createTransfer(req, res, url.pathname);
+    const shareMatch = /^\/api\/v1\/shares\/([0-9a-f-]{36})(?:\/chunks\/(\d+))?$/.exec(url.pathname);
+    if (req.method === 'GET' && shareMatch && shareMatch[2] === undefined) {
+      return this.#shareManifest(req, res, url.pathname, shareMatch[1] as string);
+    }
+    if (req.method === 'GET' && shareMatch && shareMatch[2] !== undefined) {
+      return this.#shareChunk(req, res, url.pathname, shareMatch[1] as string, Number(shareMatch[2]));
+    }
     if (route === 'POST /api/v1/text') return this.#receiveText(req, res, url.pathname);
 
     const chunkMatch = /^\/api\/v1\/transfers\/([0-9a-f-]{36})\/files\/(\d+)\/chunks\/(\d+)$/.exec(url.pathname);
     if (req.method === 'PUT' && chunkMatch) {
       return this.#putChunk(req, res, url.pathname, chunkMatch[1] as string, Number(chunkMatch[2]), Number(chunkMatch[3]));
+    }
+    const resumeMatch = /^\/api\/v1\/transfers\/([0-9a-f-]{36})\/resume$/.exec(url.pathname);
+    if (req.method === 'POST' && resumeMatch) {
+      return this.#resumeTransfer(req, res, url.pathname, resumeMatch[1] as string);
     }
     const transferMatch = /^\/api\/v1\/transfers\/([0-9a-f-]{36})(\/complete)?$/.exec(url.pathname);
     if (transferMatch && req.method === 'GET' && !transferMatch[2]) {
@@ -446,6 +507,95 @@ export class ByLaneServer {
 
   // ---- transfers ----------------------------------------------------------
 
+  /** Persist manifest+bitmap+frame hashes so a restart can resume. */
+  async #persistTransfer(transfer: Transfer): Promise<void> {
+    const dir = path.join(this.#opts.stagingDir, transfer.id);
+    const state = {
+      version: 1, id: transfer.id, status: transfer.status,
+      createdAt: transfer.createdAt,
+      files: transfer.files.map((f) => ({
+        relPath: f.relPath, size: f.size, sha256: f.sha256,
+        chunkSize: f.chunkSize, totalChunks: f.totalChunks,
+        bitmap: Buffer.from(f.bitmap.bytes).toString('base64'),
+        frameHashes: [...f.frameHashes.entries()],
+        warning: f.warning, finalName: f.finalName, done: f.done,
+      })),
+    };
+    const tmp = path.join(dir, 'transfer.json.tmp');
+    await fs.writeFile(tmp, JSON.stringify(state), { mode: 0o600 });
+    await fs.rename(tmp, path.join(dir, 'transfer.json'));
+  }
+
+  /** Reload active transfers from staging after a restart. Restored
+   *  transfers are unclaimed (sessionId '') until an authed+SAS session
+   *  POSTs /resume — the old session keys are gone with the process. */
+  async #restoreTransfers(): Promise<void> {
+    let entries: string[] = [];
+    try { entries = await fs.readdir(this.#opts.stagingDir); } catch { return; }
+    for (const id of entries) {
+      if (!/^[0-9a-f-]{36}$/.test(id) || this.#transfers.has(id)) continue;
+      try {
+        const raw = await fs.readFile(
+          path.join(this.#opts.stagingDir, id, 'transfer.json'), 'utf8');
+        const state = JSON.parse(raw) as Record<string, unknown>;
+        if (state.status !== 'active' || !Array.isArray(state.files)) continue;
+        const files: TransferFile[] = [];
+        let valid = true;
+        for (let i = 0; i < state.files.length; i++) {
+          const f = state.files[i] as Record<string, unknown>;
+          const totalChunks = Number(f.totalChunks);
+          const bitmapBytes = Buffer.from(String(f.bitmap ?? ''), 'base64');
+          const bitmap = createChunkBitmap(totalChunks);
+          if (bitmapBytes.length !== bitmap.bytes.length) { valid = false; break; }
+          bitmap.bytes.set(bitmapBytes);
+          const stagePath = path.join(this.#opts.stagingDir, id, `${i}.part`);
+          if (!f.done) {
+            const stat = await fs.stat(stagePath).catch(() => undefined);
+            if (!stat || stat.size !== Number(f.size)) { valid = false; break; }
+          }
+          files.push({
+            relPath: String(f.relPath), size: Number(f.size),
+            sha256: String(f.sha256), chunkSize: Number(f.chunkSize),
+            totalChunks, bitmap,
+            frameHashes: new Map(f.frameHashes as [number, string][]),
+            stagePath,
+            warning: typeof f.warning === 'string' ? f.warning : undefined,
+            finalName: typeof f.finalName === 'string' ? f.finalName : undefined,
+            done: Boolean(f.done),
+          });
+        }
+        if (!valid || files.length === 0) continue;
+        this.#transfers.set(id, {
+          id, sessionId: '', files, status: 'active',
+          createdAt: Number(state.createdAt ?? Date.now()),
+          lock: Promise.resolve(),
+        });
+      } catch (err) {
+        console.error(`bylane: could not restore transfer ${id}:`, err);
+      }
+    }
+  }
+
+  async #resumeTransfer(
+    req: http.IncomingMessage, res: http.ServerResponse, pathname: string, id: string,
+  ): Promise<void> {
+    const raw = await this.#readBody(req, JSON_LIMIT);
+    const session = this.#requireAuthed(req, pathname, raw);
+    const transfer = this.#transfers.get(id);
+    if (!transfer) throw new HttpError(404, 'NOT_FOUND', 'No such transfer');
+    const ownerAlive = transfer.sessionId !== ''
+      && [...this.#sessions.values()].some((s) => s.id === transfer.sessionId);
+    if (transfer.sessionId !== session.id && ownerAlive) {
+      throw new HttpError(409, 'TRANSFER_OWNED', 'Transfer belongs to a live session');
+    }
+    if (transfer.status !== 'active') {
+      throw new HttpError(409, 'TRANSFER_CLOSED', 'Transfer is not active');
+    }
+    transfer.sessionId = session.id;
+    await this.#log('TRANSFER_RESUME', id);
+    this.#sendJson(res, 200, this.#statusBody(transfer));
+  }
+
   async #createTransfer(req: http.IncomingMessage, res: http.ServerResponse, pathname: string): Promise<void> {
     // Reserve a slot synchronously, before any await, so parallel
     // manifests cannot race past the concurrency cap.
@@ -525,10 +675,12 @@ export class ByLaneServer {
         await fs.rm(stageDir, { recursive: true, force: true });
         throw err;
       }
-      this.#transfers.set(transferId, {
+      const transfer: Transfer = {
         id: transferId, sessionId: authed.id, files,
         status: 'active', createdAt: Date.now(), lock: Promise.resolve(),
-      });
+      };
+      this.#transfers.set(transferId, transfer);
+      await this.#persistTransfer(transfer);
       this.#sendJson(res, 201, { transferId, status: 'active' });
     } finally { this.#pendingTransfers--; }
   }
@@ -589,6 +741,7 @@ export class ByLaneServer {
         finally { await handle.close(); }
         markChunkDone(file.bitmap, chunkIdx);
         file.frameHashes.set(chunkIdx, frameHash);
+        await this.#persistTransfer(transfer);
         return {
           verified: true, duplicate: false,
           chunksDone: countChunksDone(file.bitmap), totalChunks: file.totalChunks,
@@ -603,7 +756,8 @@ export class ByLaneServer {
     return {
       transferId: transfer.id, status: transfer.status,
       files: transfer.files.map((f) => ({
-        size: f.size, totalChunks: f.totalChunks,
+        size: f.size, chunkSize: f.chunkSize, totalChunks: f.totalChunks,
+        bitmap: Buffer.from(f.bitmap.bytes).toString('base64'),
         chunksDone: countChunksDone(f.bitmap), done: f.done,
         ...(f.warning ? { warning: f.warning } : {}),
         ...(f.finalName ? { finalName: f.finalName } : {}),
@@ -654,6 +808,7 @@ export class ByLaneServer {
         }
         file.done = true;
         file.finalName = path.basename(dest);
+        await this.#persistTransfer(transfer).catch(() => undefined);
         await this.#log('TRANSFER_DONE', file.relPath);
       }
       transfer.status = 'done';
@@ -672,6 +827,57 @@ export class ByLaneServer {
     });
     await this.#log('TRANSFER_CANCEL', id);
     this.#sendJson(res, 200, { ok: true, status: 'cancelled' });
+  }
+
+  #shareFor(id: string): Share {
+    const share = this.#shares.get(id);
+    if (!share) throw new HttpError(404, 'NOT_FOUND', 'No such share');
+    return share;
+  }
+
+  async #shareManifest(
+    req: http.IncomingMessage, res: http.ServerResponse, pathname: string, id: string,
+  ): Promise<void> {
+    const session = this.#requireAuthed(req, pathname, Buffer.alloc(0));
+    const share = this.#shareFor(id);
+    await this.#log('SHARE_DOWNLOAD', share.name);
+    const frame = encryptChunk(session.keys.s2cKey, {
+      suite: session.suite, direction: 'S2C', transferId: uuidToBytes(id),
+      epoch: 0, chunkIndex: 0n, totalChunks: 1n, flags: FLAG_FINAL,
+      fileIndex: SHARE_MANIFEST_FILE_INDEX,
+    }, Buffer.from(JSON.stringify({
+      name: share.name, size: share.size, sha256: share.sha256,
+      chunkSize: share.chunkSize, totalChunks: share.totalChunks,
+    })));
+    this.#sendJson(res, 200, { shareId: id, frame: b64(frame) });
+  }
+
+  async #shareChunk(
+    req: http.IncomingMessage, res: http.ServerResponse, pathname: string,
+    id: string, chunkIdx: number,
+  ): Promise<void> {
+    const session = this.#requireAuthed(req, pathname, Buffer.alloc(0));
+    const share = this.#shareFor(id);
+    if (!Number.isSafeInteger(chunkIdx) || chunkIdx < 0 || chunkIdx >= share.totalChunks) {
+      throw new HttpError(400, 'BAD_CHUNK', 'chunk index out of range');
+    }
+    const len = Math.min(share.chunkSize, share.size - chunkIdx * share.chunkSize);
+    const buf = Buffer.alloc(len);
+    const handle = await fs.open(share.filePath, 'r');
+    try {
+      const { bytesRead } = await handle.read(buf, 0, len, chunkIdx * share.chunkSize);
+      if (bytesRead !== len) throw new HttpError(500, 'SHARE_CHANGED', 'Shared file changed on disk');
+    } finally { await handle.close(); }
+    const frame = encryptChunk(session.keys.s2cKey, {
+      suite: session.suite, direction: 'S2C', transferId: uuidToBytes(id),
+      epoch: 0, chunkIndex: BigInt(chunkIdx), totalChunks: BigInt(share.totalChunks),
+      flags: chunkIdx === share.totalChunks - 1 ? FLAG_FINAL : 0,
+      fileIndex: 0,
+    }, buf);
+    res.writeHead(200, {
+      'content-type': 'application/octet-stream', 'content-length': frame.length,
+    });
+    res.end(frame);
   }
 
   async #receiveText(req: http.IncomingMessage, res: http.ServerResponse, pathname: string): Promise<void> {
