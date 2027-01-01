@@ -16,6 +16,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
@@ -25,6 +31,10 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Error
 import androidx.compose.material.icons.filled.ScreenShare
+import androidx.compose.material.icons.filled.QrCodeScanner
+import androidx.compose.material.icons.filled.Radar
+import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -39,6 +49,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.bylane.app.data.TransferHistoryEntity
 import com.bylane.app.model.PairedDevice
+import com.bylane.app.model.PeerDevice
 import com.bylane.app.model.PendingUploadInfo
 import com.bylane.app.model.SharedFile
 import com.bylane.app.model.TransferDirection
@@ -50,13 +61,15 @@ import com.bylane.app.ui.components.LaneButton
 import com.bylane.app.ui.components.LaneButtonTone
 import com.bylane.app.ui.components.LaneCard
 import com.bylane.app.ui.components.LaneChip
+import com.bylane.app.ui.components.LaneSearchField
 import com.bylane.app.ui.components.LaneInlineBanner
 import com.bylane.app.ui.components.LaneRow
 import com.bylane.app.ui.components.LaneRowDivider
 import com.bylane.app.ui.components.LaneRowLabel
 import com.bylane.app.ui.components.LaneSection
 import com.bylane.app.ui.components.LaneStatusTone
-import com.bylane.app.ui.components.ServerCard
+import com.bylane.app.ui.components.RadarHero
+import com.bylane.app.ui.components.laneNavy
 import com.bylane.app.ui.theme.LocalLaneColors
 import com.bylane.app.ui.theme.LaneSpacing
 import com.bylane.app.update.UpdateInfo
@@ -78,6 +91,8 @@ fun HomeScreen(
     history: List<TransferHistoryEntity>,
     pairedDevices: List<PairedDevice>,
     peersCount: Int,
+    nearbyPeers: List<PeerDevice> = emptyList(),
+    onScanQr: () -> Unit = {},
     pendingUploads: List<PendingUploadInfo>,
     incomingPairCount: Int,
     relayHostName: String?,
@@ -116,14 +131,70 @@ fun HomeScreen(
             .padding(horizontal = LaneSpacing.lg.dp),
         verticalArrangement = Arrangement.spacedBy(LaneSpacing.lg.dp)
     ) {
-        // 1 ── The connection card: the main visual focus of the page.
+        // v6 radar hero: Share My Lane QR at the centre, nearby badges at the corners.
         item {
-            ServerCard(
+            RadarHero(
                 serverState = serverState,
                 qrBitmap = qrBitmap,
+                nearbyNames = (nearbyPeers.map { it.name } + pairedDevices.map { it.name })
+                    .distinct(),
                 onToggleServer = onToggleServer,
+                onOpenDevices = { onNavigate(LaneSection.DEVICES) },
                 relayHostName = relayHostName
             )
+        }
+
+        // Action pills: Send Files (navy), Receive and Scan QR (outline).
+        item {
+            val (navy, onNavy) = laneNavy()
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                androidx.compose.material3.Button(
+                    onClick = { onNavigate(LaneSection.SEND_FILES) },
+                    modifier = Modifier
+                        .weight(1.25f)
+                        .height(48.dp)
+                        .testTag("home_send_btn"),
+                    shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp),
+                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                        containerColor = navy, contentColor = onNavy
+                    )
+                ) {
+                    Icon(
+                        Icons.AutoMirrored.Filled.Send,
+                        contentDescription = null,
+                        modifier = Modifier.size(19.dp)
+                    )
+                    Spacer(Modifier.width(7.dp))
+                    Text("Send Files", fontWeight = FontWeight.SemiBold, maxLines = 1)
+                }
+                androidx.compose.material3.OutlinedButton(
+                    onClick = { onNavigate(LaneSection.RECEIVE_FILES) },
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp)
+                        .testTag("home_receive_btn"),
+                    shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp)
+                ) {
+                    Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(19.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Receive", color = c.textPrimary, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                }
+                androidx.compose.material3.OutlinedButton(
+                    onClick = onScanQr,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp)
+                        .testTag("home_scan_qr_btn"),
+                    shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp)
+                ) {
+                    Icon(Icons.Default.QrCodeScanner, contentDescription = null, modifier = Modifier.size(19.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Scan QR", color = c.textPrimary, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                }
+            }
         }
 
         if (callInProgress) {
@@ -138,47 +209,62 @@ fun HomeScreen(
             }
         }
 
-        // 2 ── Decisions waiting on the phone. Only rendered when something really is.
-        if (pendingUploads.isNotEmpty() || incomingPairCount > 0 ||
+        // Live Activity: decisions + in-flight transfers in one v6 card.
+        if (pendingUploads.isNotEmpty() || inflight.isNotEmpty()) {
+            item {
+                LiveActivityCard(
+                    pendingUploads = pendingUploads,
+                    inflight = inflight,
+                    onAcceptUpload = onAcceptUpload,
+                    onDeclineUpload = onDeclineUpload,
+                    onOpenTransferDetails = onOpenTransferDetails
+                )
+            }
+        }
+
+        // Unified search across devices, hosted files and recent activity.
+        item {
+            var query by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
+            Column {
+                LaneSearchField(
+                    value = query,
+                    onValueChange = { query = it },
+                    placeholder = "Search devices, files, activity",
+                    modifier = Modifier.testTag("home_search")
+                )
+                if (query.isNotBlank()) {
+                    val q = query.trim().lowercase()
+                    nearbyPeers.filter { it.name.lowercase().contains(q) }.take(3).forEach { peer ->
+                        LaneRow(title = peer.name, subtitle = "Nearby device · ${peer.ip}",
+                            icon = Icons.Default.Radar, iconTint = c.accent,
+                            onClick = { onNavigate(LaneSection.DEVICES) })
+                    }
+                    pairedDevices.filter { it.name.lowercase().contains(q) }.take(3).forEach { device ->
+                        LaneRow(title = device.name,
+                            subtitle = if (device.verified) "Paired · verified" else "Paired · not verified",
+                            icon = Icons.Default.CheckCircle, iconTint = c.success,
+                            onClick = { onNavigate(LaneSection.DEVICES) })
+                    }
+                    sharedFiles.filter { it.name.lowercase().contains(q) }.take(3).forEach { file ->
+                        LaneRow(title = file.name, subtitle = "Hosted file",
+                            icon = Icons.Default.Description, iconTint = c.accent,
+                            onClick = { onNavigate(LaneSection.FILES) })
+                    }
+                    history.filter { it.fileName.lowercase().contains(q) }.take(3).forEach { item ->
+                        LaneRow(title = item.fileName, subtitle = "Activity · ${item.remoteDevice}",
+                            icon = Icons.Default.Description, iconTint = c.textTertiary,
+                            onClick = { onNavigate(LaneSection.TRANSFERS) })
+                    }
+                }
+            }
+        }
+
+        // Decisions waiting on the phone. Only rendered when something really is.
+        if (incomingPairCount > 0 ||
             failed.isNotEmpty() || updateInfo != null
         ) {
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(LaneSpacing.sm.dp)) {
-                    pendingUploads.take(3).forEach { upload ->
-                        LaneCard(modifier = Modifier.fillMaxWidth()) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Column(Modifier.weight(1f)) {
-                                    Text(
-                                        "${upload.fileName} · ${NetworkUtils.formatBytes(upload.fileSize)}",
-                                        style = MaterialTheme.typography.titleSmall,
-                                        color = c.textPrimary,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    Text(
-                                        "from ${upload.fromDevice}",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = c.textSecondary,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                                Spacer(Modifier.width(LaneSpacing.sm.dp))
-                                LaneButton(
-                                    label = "Decline",
-                                    tone = LaneButtonTone.Quiet,
-                                    onClick = { onDeclineUpload(upload.id) },
-                                    modifier = Modifier.testTag("decline_upload_${upload.id}")
-                                )
-                                Spacer(Modifier.width(LaneSpacing.xs.dp))
-                                LaneButton(
-                                    label = "Accept",
-                                    onClick = { onAcceptUpload(upload.id) },
-                                    modifier = Modifier.testTag("accept_upload_${upload.id}")
-                                )
-                            }
-                        }
-                    }
                     if (incomingPairCount > 0) {
                         LaneInlineBanner(
                             text = "$incomingPairCount device${if (incomingPairCount == 1) "" else "s"} " +
@@ -235,6 +321,21 @@ fun HomeScreen(
                         onClick = { onNavigate(LaneSection.DEVICES) },
                         modifier = Modifier.testTag("home_manage_devices_btn")
                     ) { Text("Manage all", style = MaterialTheme.typography.labelLarge) }
+                }
+                nearbyPeers.take(3).forEachIndexed { index, peer ->
+                    if (index > 0) LaneRowDivider(insetStart = 52)
+                    LaneRow(
+                        title = peer.name,
+                        subtitle = if (peer.appKind == "Browser") "Browser on this network"
+                            else "Nearby · tap to pair or send",
+                        icon = Icons.Default.Radar,
+                        iconTint = c.accent,
+                        detail = peer.ip,
+                        onClick = { onNavigate(LaneSection.DEVICES) }
+                    )
+                }
+                if (nearbyPeers.isNotEmpty() && pairedDevices.isNotEmpty()) {
+                    LaneRowDivider(insetStart = 52)
                 }
                 pairedDevices.take(3).forEachIndexed { index, device ->
                     if (index > 0) LaneRowDivider(insetStart = 52)
@@ -418,5 +519,154 @@ private fun agoOf(timestamp: Long): String {
         minutes < 60 -> "${minutes}m ago"
         minutes < 60 * 24 -> "${minutes / 60}h ago"
         else -> "${minutes / (60 * 24)}d ago"
+    }
+}
+
+
+
+/**
+ * v6 LIVE ACTIVITY card: pending decisions first (Accept navy / Decline light pills),
+ * then in-flight transfers with the blue-to-green gradient progress bar.
+ */
+@Composable
+private fun LiveActivityCard(
+    pendingUploads: List<PendingUploadInfo>,
+    inflight: List<TransferItem>,
+    onAcceptUpload: (String) -> Unit,
+    onDeclineUpload: (String) -> Unit,
+    onOpenTransferDetails: ((String) -> Unit)?
+) {
+    val c = LocalLaneColors.current
+    val (navy, onNavy) = laneNavy()
+    LaneCard(modifier = Modifier.fillMaxWidth().testTag("live_activity_card")) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(
+                "LIVE ACTIVITY",
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = 1.2f.let { androidx.compose.ui.unit.TextUnit(it, androidx.compose.ui.unit.TextUnitType.Sp) },
+                color = c.textSecondary
+            )
+            pendingUploads.take(3).forEachIndexed { index, upload ->
+                if (index > 0) LaneRowDivider(insetStart = 0)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        Icons.Default.Description,
+                        contentDescription = null,
+                        tint = androidx.compose.ui.graphics.Color(0xFF0E9F8A),
+                        modifier = Modifier.size(22.dp)
+                    )
+                    Spacer(Modifier.width(10.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            "${upload.fileName} · ${NetworkUtils.formatBytes(upload.fileSize)}",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = c.textPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            "from ${upload.fromDevice}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = c.textSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    androidx.compose.material3.Button(
+                        onClick = { onAcceptUpload(upload.id) },
+                        modifier = Modifier
+                            .height(32.dp)
+                            .testTag("accept_upload_${upload.id}"),
+                        shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
+                        colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                            containerColor = navy, contentColor = onNavy
+                        ),
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp)
+                    ) { Text("Accept", fontWeight = FontWeight.SemiBold) }
+                    Spacer(Modifier.width(6.dp))
+                    androidx.compose.material3.Button(
+                        onClick = { onDeclineUpload(upload.id) },
+                        modifier = Modifier
+                            .height(32.dp)
+                            .testTag("decline_upload_${upload.id}"),
+                        shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
+                        colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                            containerColor = c.highlight, contentColor = c.textPrimary
+                        ),
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp)
+                    ) { Text("Decline", fontWeight = FontWeight.SemiBold) }
+                }
+            }
+            inflight.take(3).forEachIndexed { index, item ->
+                if (index > 0 || pendingUploads.isNotEmpty()) LaneRowDivider(insetStart = 0)
+                val pct = (item.progress.coerceIn(0f, 1f) * 100).toInt()
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .then(
+                            if (onOpenTransferDetails != null)
+                                Modifier.clickable { onOpenTransferDetails(item.id) }
+                            else Modifier
+                        )
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            Icons.Default.Description,
+                            contentDescription = null,
+                            tint = androidx.compose.ui.graphics.Color(0xFF0E9F8A),
+                            modifier = Modifier.size(22.dp)
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                item.fileName,
+                                style = MaterialTheme.typography.titleSmall,
+                                color = c.textPrimary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                (if (item.direction == TransferDirection.INCOMING) "Receiving" else "Sending") +
+                                    " · $pct% · ${NetworkUtils.formatBytes(item.speedBytesPerSec)}/s",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = c.textSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Text(
+                            "$pct%",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = c.textSecondary
+                        )
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .height(6.dp)
+                            .clip(androidx.compose.foundation.shape.RoundedCornerShape(3.dp))
+                            .background(c.borderSubtle)
+                    ) {
+                        Box(
+                            Modifier
+                                .fillMaxWidth(item.progress.coerceIn(0f, 1f))
+                                .height(6.dp)
+                                .clip(androidx.compose.foundation.shape.RoundedCornerShape(3.dp))
+                                .background(
+                                    androidx.compose.ui.graphics.Brush.horizontalGradient(
+                                        listOf(
+                                            androidx.compose.ui.graphics.Color(0xFF0A84FF),
+                                            androidx.compose.ui.graphics.Color(0xFF30D158)
+                                        )
+                                    )
+                                )
+                        )
+                    }
+                }
+            }
+        }
     }
 }

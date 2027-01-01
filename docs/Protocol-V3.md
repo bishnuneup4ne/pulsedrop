@@ -68,6 +68,34 @@ not interoperate with the Android app's current protocol yet (Phase 3).
     PTR/SRV/TXT/A announcements; best-effort, manual host:port always works.
 12. **CLI (Phase 5)** — `packages/cli`: `serve` / `send` / `text` /
     `download` / `peers`.
+13. **Project sync** — PC-to-PC host/normal-peer folder mirroring with
+    presence/claims/activity for simultaneous human+agent work. Full
+    design/policy in `docs/Project-Sync.md`. Wire additions:
+    - Sessions remember the peer identity keys verified at handshake
+      (fingerprint `peerId = sha256(edPub || mlPub)`); `pendingSessions`
+      exposes it, and a host trust list can auto-confirm SAS for known
+      identities (`--trust`) after PIN proof. Unknown identities still
+      require manual SAS confirmation.
+    - `POST /api/v1/sync/rpc` — one sealed JSON RPC per request
+      (AEAD frame, `fileIndex=252`, fresh transferId; reply sealed S2C
+      under the same id). Ops: `hello`, `manifest`, `heartbeat`,
+      `beginUpload`, `commitUpload`, `beginDownload`, `delete`, `ack`,
+      `claim`, `release`, `note`. Application errors return sealed
+      `{ok:false,error:{code,message}}`; auth/SAS/signature failures
+      use the normal plaintext error envelope before any handler runs.
+    - `PUT /api/v1/sync/blob/:uploadId/chunks/:n` and
+      `GET /api/v1/sync/blob/:downloadId/chunks/:n` — raw AEAD chunk
+      frames (`fileIndex=251`), bound to the blob id, chunk index and
+      total; duplicate identical chunk is idempotent, different
+      content is `409`. Uploads stage under `.bylane/staging`, verify
+      whole-file SHA-256, then apply atomically with
+      overwrite-if-base-matches / conflict-copy semantics.
+    - All sync routes require the same gates as transfers: session +
+      PIN proof + HMAC request signature + SAS confirmation. Body caps:
+      32 MiB RPC, 16 MiB blob chunk. `capabilities.projectSync` is 1
+      when the host has sync enabled.
+    - AEAD `fileIndex` allocations: 251 sync blob, 252 sync RPC,
+      253 share manifest, 254 transfer manifest, 255 text.
 
 Errors use `{error:{code,message,retryable,retryAfterMs?}}`.
 
@@ -90,7 +118,8 @@ Errors use `{error:{code,message,retryable,retryAfterMs?}}`.
 
 ## Not yet
 
-Rooms/broadcast, relay, Android protocol-v3 client, guest web UI.
+Relay, Android protocol-v3 client, guest web UI. (Rooms exist as
+project-sync rooms; see `docs/Project-Sync.md`.)
 Known limits: resume claim trusts any authed+SAS peer who knows the
 transferId after a restart (UUID is the capability); shares are
 in-memory and die with the server process; mDNS is unauthenticated

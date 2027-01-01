@@ -11,6 +11,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ProvidableCompositionLocal
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -148,7 +150,28 @@ internal fun schemeOf(c: LaneColors): ColorScheme = if (c.isDark) {
  * comes back, it comes back here and in [schemeOf], and no screen has to be hunted down.
  */
 @Composable
-fun rememberLanePalette(): LaneColors = LightColors
+fun rememberLanePalette(): LaneColors {
+    val context = LocalContext.current
+    val prefs = androidx.compose.runtime.remember {
+        context.getSharedPreferences(LaneAppearance.PREFS, android.content.Context.MODE_PRIVATE)
+    }
+    var tick by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(0) }
+    androidx.compose.runtime.DisposableEffect(prefs) {
+        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> tick++ }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
+    val mode = androidx.compose.runtime.remember(tick) { prefs.getString("mode", "system") }
+    val accentName = androidx.compose.runtime.remember(tick) { prefs.getString("accent", "ByLane blue") }
+    val dark = when (mode) {
+        "dark" -> true
+        "light" -> false
+        else -> androidx.compose.foundation.isSystemInDarkTheme()
+    }
+    val base = if (dark) DarkColors else LightColors
+    val accent = LaneAppearance.accents.firstOrNull { it.first == accentName }?.second
+    return if (accent == null || accentName == "ByLane blue") base else base.withAccent(accent)
+}
 
 /**
  * The single theme entry point. Screens get colour, typography, the semantic palette and the
@@ -197,3 +220,24 @@ val LaneStageColors: LaneColors = LightColors
 
 /** The point where text stops being legible on a tinted background in either theme. */
 internal val disabledContentAlpha = 0.42f
+
+/** Appearance preferences: mode (system/light/dark) + accent, persisted on-device. */
+object LaneAppearance {
+    const val PREFS = "bylane_theme"
+    val accents: List<Pair<String, Color>> = listOf(
+        "ByLane blue" to Color(0xFF0066D6),
+        "Lane green" to Color(0xFF0A7C42),
+        "Ocean" to Color(0xFF0284C7),
+        "Violet" to Color(0xFF7C3AED),
+        "Amber" to Color(0xFFD97706),
+        "Rose" to Color(0xFFE11D48)
+    )
+}
+
+internal fun LaneColors.withAccent(accent: Color): LaneColors = LaneColors(
+    background, surface, surfaceElevated, surfaceSunken, surfaceOverlay, onOverlay, highlight,
+    textPrimary, textSecondary, textTertiary, textInverse, borderSubtle, borderStrong,
+    accent, accent, onAccent, accent.copy(alpha = 0.14f), accent,
+    success, onSuccess, successTint, onSuccessTint, warning, onWarning, warningTint, onWarningTint,
+    danger, onDanger, dangerTint, onDangerTint, stage, scrim, disabled, accent, isDark
+)

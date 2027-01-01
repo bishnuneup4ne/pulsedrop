@@ -39,17 +39,14 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxHeight
-import com.bylane.app.ui.components.LaneDrawerContent
-import com.bylane.app.ui.components.LaneNavFrame
+import com.bylane.app.ui.components.LaneBottomBar
+import com.bylane.app.ui.components.LaneTabs
 import com.bylane.app.ui.components.LaneSection
 import com.bylane.app.ui.components.LaneStatePanel
-import androidx.compose.material3.DrawerValue
-import androidx.compose.material3.rememberDrawerState
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -87,7 +84,6 @@ import com.bylane.app.model.PeerDevice
 import com.bylane.app.model.TransferDirection
 import com.bylane.app.model.TransferStatus
 import com.bylane.app.BuildConfig
-import com.bylane.app.ui.components.PinSecurityDialog
 import com.bylane.app.ui.components.LaneBanner
 import com.bylane.app.ui.components.LaneBannerStack
 import com.bylane.app.ui.components.LaneHeader
@@ -109,6 +105,8 @@ import com.bylane.app.ui.screens.HelpScreen
 import com.bylane.app.ui.screens.NotificationScreen
 import com.bylane.app.ui.screens.HomeScreen
 import com.bylane.app.ui.screens.WebCallScreen
+import com.journeyapps.barcodescanner.ScanContract
+import com.journeyapps.barcodescanner.ScanOptions
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -206,10 +204,11 @@ fun MainScreen(viewModel: MainViewModel) {
     }
 
     var selectedSection by rememberSaveable { mutableStateOf(LaneSection.HOME) }
+    // Files tab has two halves; Send/Receive deep links land on the right half.
+    var filesReceive by rememberSaveable { mutableStateOf(false) }
     // The send selection lives here, not on the Send screen, so visiting Devices or Home
     // mid-arrangement does not quietly throw away an hour of file picking.
     var sendSelectionUris by rememberSaveable { mutableStateOf(listOf<String>()) }
-    var showSecurityDialog by remember { mutableStateOf(false) }
     var selectedThreadId by rememberSaveable { mutableStateOf<String?>(null) }
     // Which transfer's details page is open inside the Transfers section; survives process death
     // so back-ing out of a killed app still lands on the same record, or its honest "missing" twin.
@@ -318,7 +317,8 @@ fun MainScreen(viewModel: MainViewModel) {
 
     // Drive the LAN sweep only while the Devices section is open; multicast discovery keeps running globally.
     LaunchedEffect(selectedSection) {
-        if (selectedSection == LaneSection.DEVICES || selectedSection == LaneSection.SEND_FILES)
+        if (selectedSection == LaneSection.HOME || selectedSection == LaneSection.DEVICES ||
+            selectedSection == LaneSection.FILES)
             viewModel.startRadarScan()
         else viewModel.stopRadarScan()
         viewModel.setChatVisible(selectedSection == LaneSection.MESSAGES)
@@ -329,7 +329,7 @@ fun MainScreen(viewModel: MainViewModel) {
     LaunchedEffect(Unit) {
         val target = (context as? android.app.Activity)?.intent
             ?.getStringExtra("com.bylane.app.SECTION")
-        if (target == "my_files" || target == "receive") selectedSection = LaneSection.RECEIVE_FILES
+        if (target == "my_files" || target == "receive") { filesReceive = true; selectedSection = LaneSection.FILES }
     }
 
     // Merge broadcast + scanned peers, dedupe by ip:port, prefer the ByLane app entry.
@@ -377,7 +377,8 @@ fun MainScreen(viewModel: MainViewModel) {
     }
 
     BackHandler(enabled = selectedSection != LaneSection.HOME && !callState.active) {
-        selectedSection = LaneSection.HOME
+        selectedSection =
+            if (selectedSection.isTab) LaneSection.HOME else selectedSection.parentTab
     }
 
     // Declared last so it wins over the tab handler: back leaves a conversation for the inbox.
@@ -401,47 +402,54 @@ fun MainScreen(viewModel: MainViewModel) {
     }
     val transfersInFlight = activeTransfersMap.values.count { it.status == TransferStatus.IN_PROGRESS }
     val navBadges = mapOf(
-        LaneSection.DEVICES to incomingPairRequests.size,
+        LaneSection.HOME to (incomingPairRequests.size + transfersInFlight),
         LaneSection.MESSAGES to unreadThreads,
         // Files parked for a decision wait on the phone — the badge is where they hide.
-        LaneSection.RECEIVE_FILES to pendingUploads.size,
+        LaneSection.FILES to pendingUploads.size,
         // Finished rows linger in the map for the session; the badge counts only real work.
-        LaneSection.TRANSFERS to transfersInFlight
     )
     val transfersLive = transfersInFlight > 0
 
+    // QR scanner lives here so the top bar and Home can both launch it; a scanned
+    // address connects exactly like typing it on Devices.
+    val scanOptions = remember {
+        ScanOptions().apply {
+            setDesiredBarcodeFormats(ScanOptions.QR_CODE)
+            setPrompt("Scan the address QR code shown on the other device")
+            setBeepEnabled(false)
+            setOrientationLocked(true)
+        }
+    }
+    val scannerLauncher = rememberLauncherForActivityResult(ScanContract()) { result ->
+        val contents = result.contents
+        if (!contents.isNullOrBlank()) viewModel.connectToPeer(contents)
+    }
+    val scanCameraPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) scannerLauncher.launch(scanOptions)
+        else LaneEvents.post("Camera permission is needed to scan a QR code")
+    }
+    fun launchScanner() {
+        val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
+                PackageManager.PERMISSION_GRANTED
+        if (granted) scannerLauncher.launch(scanOptions)
+        else scanCameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+    }
+
+    fun selectSection(section: LaneSection) {
+        // Send/Receive are halves of the Files tab, not destinations of their own.
+        when (section) {
+            LaneSection.SEND_FILES -> { filesReceive = false; selectedSection = LaneSection.FILES }
+            LaneSection.RECEIVE_FILES -> { filesReceive = true; selectedSection = LaneSection.FILES }
+            else -> selectedSection = section
+        }
+        // Section taps go to the section's own front door, not to a record the user
+        // was reading last time. Callers that mean to open details set the id after this.
+        transferDetailsId = null
+    }
+
     Box(modifier = Modifier.fillMaxSize()) {
-      BoxWithConstraints(Modifier.fillMaxSize()) {
-        val wide = maxWidth >= 720.dp
-        val drawerState = rememberDrawerState(DrawerValue.Closed)
-        var sidebarOpen by rememberSaveable { mutableStateOf(true) }
-        val navScope = rememberCoroutineScope()
-        fun selectSection(section: LaneSection) {
-            selectedSection = section
-            // Section taps go to the section's own front door, not to a record the user
-            // was reading last time. Callers that mean to open details set the id after this.
-            transferDetailsId = null
-            if (!wide) navScope.launch { drawerState.close() }
-        }
-        fun toggleNav() {
-            if (wide) sidebarOpen = !sidebarOpen
-            else navScope.launch { drawerState.open() }
-        }
-        LaneNavFrame(
-            wide = wide,
-            drawerState = drawerState,
-            sidebarOpen = sidebarOpen,
-            drawerContent = {
-                LaneDrawerContent(
-                    selected = selectedSection,
-                    badges = navBadges,
-                    liveTransfers = transfersLive,
-                    isRunning = serverState.isRunning,
-                    deviceName = serverState.deviceName,
-                    onSelect = { selectSection(it) }
-                )
-            }
-        ) {
           Scaffold(
             containerColor = colorScheme.background,
             snackbarHost = {
@@ -454,10 +462,21 @@ fun MainScreen(viewModel: MainViewModel) {
             topBar = {
                 LaneHeader(
                     title = selectedSection.title,
+                    isTopLevel = selectedSection.isTab,
                     isRunning = serverState.isRunning,
-                    onOpenDrawer = { toggleNav() },
+                    onBack = { selectedSection = selectedSection.parentTab },
+                    onScanQr = { launchScanner() },
                     onToggleServer = requestToggleServer,
                     modifier = Modifier.statusBarsPadding()
+                )
+            },
+            bottomBar = {
+                LaneBottomBar(
+                    selected = selectedSection,
+                    badges = navBadges,
+                    liveTransfers = transfersLive,
+                    onSelect = { selectSection(it) },
+                    onScan = { launchScanner() }
                 )
             }
         ) { paddingValues ->
@@ -497,6 +516,8 @@ fun MainScreen(viewModel: MainViewModel) {
                         history = historyList,
                         pairedDevices = pairedDevices,
                         peersCount = displayPeers.size,
+                        nearbyPeers = displayPeers,
+                        onScanQr = { launchScanner() },
                         pendingUploads = pendingUploads,
                         incomingPairCount = incomingPairRequests.size,
                         relayHostName = relayHostName,
@@ -550,7 +571,15 @@ fun MainScreen(viewModel: MainViewModel) {
                         onOpenTransfers = { selectSection(LaneSection.TRANSFERS) }
                     )
 
-                    LaneSection.SEND_FILES -> SendScreen(
+                    LaneSection.FILES -> Column(Modifier.fillMaxSize()) {
+                        LaneTabs(
+                            items = listOf("Send", "Receive"),
+                            selected = if (filesReceive) 1 else 0,
+                            onSelect = { filesReceive = it == 1 },
+                            counts = listOf(null, pendingUploads.size.takeIf { it > 0 }),
+                            modifier = Modifier.padding(horizontal = 16.dp)
+                        )
+                        if (!filesReceive) SendScreen(
                         selectedFiles = sendSelectionUris.map(Uri::parse),
                         onSelectedFilesChange = { uris -> sendSelectionUris = uris.map { it.toString() } },
                         nearbyPeers = displayPeers,
@@ -565,7 +594,7 @@ fun MainScreen(viewModel: MainViewModel) {
                         onOpenTransfers = { selectSection(LaneSection.TRANSFERS) }
                     )
 
-                    LaneSection.RECEIVE_FILES -> {
+                        else {
                         val receiveDir = viewModel.receiveDir
                         val freeSpace = remember(receiveDir) {
                             val root = java.io.File(receiveDir).parentFile ?: java.io.File("/")
@@ -590,6 +619,8 @@ fun MainScreen(viewModel: MainViewModel) {
                             onToggleServer = requestToggleServer,
                             onOpenTransfers = { selectSection(LaneSection.TRANSFERS) }
                         )
+                        }
+                        }
                     }
 
                     LaneSection.MESSAGES -> ChatScreen(
@@ -686,6 +717,9 @@ fun MainScreen(viewModel: MainViewModel) {
                         }
                     }
 
+                    // Mapped onto FILES by selectSection; never selected directly.
+                    LaneSection.SEND_FILES, LaneSection.RECEIVE_FILES -> Unit
+
                     LaneSection.HELP -> {
                         var guideOpen by remember { mutableStateOf(false) }
                         if (guideOpen) {
@@ -694,7 +728,9 @@ fun MainScreen(viewModel: MainViewModel) {
                             HelpScreen(
                                 receiveDir = viewModel.receiveDir,
                                 onOpenHotspotGuide = { guideOpen = true },
-                                onOpenNotifications = { selectSection(LaneSection.NOTIFICATIONS) },
+                                onOpenRooms = { selectSection(LaneSection.MESSAGES) },
+                        onOpenClipboard = { selectSection(LaneSection.MESSAGES) },
+                        onOpenNotifications = { selectSection(LaneSection.NOTIFICATIONS) },
                                 onOpenGithubIssues = {
                                     try {
                                         context.startActivity(
@@ -733,7 +769,10 @@ fun MainScreen(viewModel: MainViewModel) {
                         },
                         appLockEnabled = appLockEnabled,
                         onAppLockChange = setAppLock,
-                        onOpenServer = { selectSection(LaneSection.HOME) }
+                        onOpenServer = { selectSection(LaneSection.HOME) },
+                        onOpenNotifications = { selectSection(LaneSection.NOTIFICATIONS) },
+                        onOpenHelp = { selectSection(LaneSection.HELP) },
+                        onOpenAbout = { selectSection(LaneSection.ABOUT) }
                     )
 
                     LaneSection.ABOUT -> AboutScreen(
@@ -777,8 +816,6 @@ fun MainScreen(viewModel: MainViewModel) {
                 }
                 }
                 }
-                }
-            }
             }
             }
         }
@@ -1241,19 +1278,6 @@ fun MainScreen(viewModel: MainViewModel) {
             else -> true
         }
         if (!alive) selectedThreadId = null
-    }
-
-    if (showSecurityDialog) {
-        PinSecurityDialog(
-            isPinRequired = serverState.isPinRequired,
-            currentPin = serverState.pin,
-            onDismiss = { showSecurityDialog = false },
-            onSave = { required, pin ->
-                viewModel.setPinRequired(required)
-                viewModel.setCustomPin(pin)
-            },
-            onRegeneratePin = { viewModel.regeneratePin() }
-        )
     }
 
     if (confirmStopServer) {

@@ -34,6 +34,8 @@ export class AuditChain {
   #lastHash = GENESIS;
   #seq = 0;
   #queue: Promise<unknown> = Promise.resolve();
+  #pendingAppends = 0;
+  #closed = false;
   #ready: Promise<void>;
   #recoverError: Error | undefined;
   recoveredTornTail = false;
@@ -54,7 +56,10 @@ export class AuditChain {
     if (this.#recoverError) throw this.#recoverError;
   }
 
-  close(): void { OPEN_FILES.delete(this.#filePath); }
+  close(): void {
+    this.#closed = true;
+    OPEN_FILES.delete(this.#filePath);
+  }
 
   #entryHash(e: Omit<AuditEvent, 'entryHash'>): string {
     const canonical = JSON.stringify([e.seq, e.ts, e.action, e.subjectDigest, e.prevHash]);
@@ -84,6 +89,14 @@ export class AuditChain {
       if (good.length === 0) return;
       last = JSON.parse(good[good.length - 1] as string) as AuditEvent;
     }
+    // A parseable but malformed tail is corruption/tampering, not a torn
+    // write: fail closed instead of chaining appends onto garbage state
+    // (seq: 'evil' used to poison every later entry).
+    if (!last || typeof last !== 'object' || Array.isArray(last)
+      || !Number.isSafeInteger(last.seq) || last.seq < 1
+      || typeof last.entryHash !== 'string' || !/^[0-9a-f]{64}$/.test(last.entryHash)) {
+      throw new Error('audit log tail is malformed; refusing to append');
+    }
     this.#seq = last.seq;
     this.#lastHash = last.entryHash;
   }
@@ -95,6 +108,13 @@ export class AuditChain {
   checkpoint(): AuditCheckpoint { return { seq: this.#seq, lastHash: this.#lastHash }; }
 
   append(action: AuditEvent['action'], rawSubject: string): Promise<AuditEvent> {
+    if (this.#closed) return Promise.reject(new Error('audit log is closed'));
+    // Bound the queue: appends are fsync-serialised, so an event flood
+    // (e.g. unauthenticated handshakes) must not grow memory unboundedly.
+    if (this.#pendingAppends >= 4096) {
+      return Promise.reject(new Error('audit append queue full'));
+    }
+    this.#pendingAppends++;
     const run = async (): Promise<AuditEvent> => {
       await this.ready();
       const base = {
@@ -116,7 +136,7 @@ export class AuditChain {
     };
     const result = this.#queue.then(run, run);
     this.#queue = result.catch(() => undefined);
-    return result;
+    return result.finally(() => { this.#pendingAppends--; });
   }
 
   async verify(
@@ -140,6 +160,9 @@ export class AuditChain {
       let ev: AuditEvent;
       try { ev = JSON.parse(lines[i] as string) as AuditEvent; }
       catch { return { valid: false, count: lines.length, brokenAtSeq: i + 1, reason: 'unparseable line' }; }
+      if (!ev || typeof ev !== 'object' || Array.isArray(ev)) {
+        return { valid: false, count: lines.length, brokenAtSeq: i + 1, reason: 'entry is not an object' };
+      }
       if (Object.keys(ev).some((k) => !KNOWN_FIELDS.has(k))) {
         return { valid: false, count: lines.length, brokenAtSeq: ev.seq, reason: 'unknown field' };
       }

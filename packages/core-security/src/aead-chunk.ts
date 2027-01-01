@@ -165,6 +165,9 @@ export class ChunkEncryptor {
       throw new RangeError('epoch must increase');
     }
     this.#base = { ...this.#base, epoch };
+    // Old-epoch ids can never recur (epoch only increases); drop them so
+    // a long transfer does not accumulate one string per chunk forever.
+    this.#seen.clear();
   }
 
   zeroize(): void { this.#sessionKey.fill(0); }

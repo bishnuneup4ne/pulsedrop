@@ -17,6 +17,15 @@ import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.TrendingUp
+import androidx.compose.material.icons.filled.HelpOutline
+import androidx.compose.material.icons.filled.NotificationsActive
+import androidx.compose.material.icons.filled.DarkMode
+import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.ContentPaste
+import androidx.compose.material.icons.filled.FolderSync
+import androidx.compose.material.icons.filled.Link
+import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -93,6 +102,11 @@ fun SettingsSheet(
     onRegeneratePin: () -> Unit,
     onOpenDevices: () -> Unit,
     onOpenServer: () -> Unit,
+    onOpenRooms: (() -> Unit)? = null,
+    onOpenClipboard: (() -> Unit)? = null,
+    onOpenNotifications: (() -> Unit)? = null,
+    onOpenHelp: (() -> Unit)? = null,
+    onOpenAbout: (() -> Unit)? = null,
     appLockEnabled: Boolean = false,
     onAppLockChange: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier
@@ -214,7 +228,7 @@ fun SettingsSheet(
                 title = "Paired devices",
                 icon = Icons.Default.Security,
                 subtitle = if (pairedCount == 0)
-                    "None yet — pair from the Radar tab"
+                    "None yet — pair from Devices on Home"
                 else "$pairedCount trusted ${if (pairedCount == 1) "phone" else "phones"}",
                 onClick = onOpenDevices,
                 modifier = Modifier.testTag("settings_open_devices")
@@ -261,6 +275,139 @@ fun SettingsSheet(
                 showChevron = false,
                 modifier = Modifier.testTag("settings_check_update")
             )
+        }
+
+        // ── Appearance ───────────────────────────────────────────────────────
+        val appearancePrefs = androidx.compose.ui.platform.LocalContext.current
+            .getSharedPreferences(com.bylane.app.ui.theme.LaneAppearance.PREFS, android.content.Context.MODE_PRIVATE)
+        var appearanceTick by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(0) }
+        val themeMode = androidx.compose.runtime.remember(appearanceTick) {
+            appearancePrefs.getString("mode", "system") ?: "system"
+        }
+        val accentName = androidx.compose.runtime.remember(appearanceTick) {
+            appearancePrefs.getString("accent", "Lane green") ?: "Lane green"
+        }
+        var protocolNote by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
+        LaneRowLabel("Appearance")
+        LaneRowGroup {
+            LaneRow(
+                title = "Theme",
+                icon = Icons.Default.DarkMode,
+                subtitle = when (themeMode) {
+                    "dark" -> "Dark"; "light" -> "Light"; else -> "Follow system"
+                },
+                onClick = {
+                    val next = when (themeMode) { "system" -> "light"; "light" -> "dark"; else -> "system" }
+                    appearancePrefs.edit().putString("mode", next).apply(); appearanceTick++
+                },
+                modifier = Modifier.testTag("settings_theme_mode")
+            )
+            LaneRowDivider(insetStart = 52)
+            LaneRow(
+                title = "Accent colour",
+                icon = Icons.Default.Palette,
+                subtitle = accentName,
+                onClick = {
+                    val names = com.bylane.app.ui.theme.LaneAppearance.accents.map { it.first }
+                    val next = names[(names.indexOf(accentName) + 1) % names.size]
+                    appearancePrefs.edit().putString("accent", next).apply(); appearanceTick++
+                },
+                modifier = Modifier.testTag("settings_accent")
+            )
+        }
+
+        // ── Features ─────────────────────────────────────────────────────────
+        LaneRowLabel("Features")
+        LaneRowGroup {
+            if (onOpenRooms != null) {
+                LaneRow(
+                    title = "Rooms",
+                    icon = Icons.Default.Groups,
+                    subtitle = "Group chats and group calls with paired phones",
+                    onClick = onOpenRooms,
+                    modifier = Modifier.testTag("settings_open_rooms")
+                )
+                LaneRowDivider(insetStart = 52)
+            }
+            if (onOpenClipboard != null) {
+                LaneRow(
+                    title = "Clipboard sync",
+                    icon = Icons.Default.ContentPaste,
+                    subtitle = "Text shared with paired phones lives in Messages",
+                    onClick = onOpenClipboard,
+                    modifier = Modifier.testTag("settings_open_clipboard")
+                )
+                LaneRowDivider(insetStart = 52)
+            }
+            LaneRow(
+                title = "Device trust list",
+                icon = Icons.Default.VerifiedUser,
+                subtitle = "Verified and unverified paired phones",
+                onClick = onOpenDevices,
+                modifier = Modifier.testTag("settings_trust_list")
+            )
+            LaneRowDivider(insetStart = 52)
+            LaneRow(
+                title = "Watch-folder auto-sync",
+                icon = Icons.Default.FolderSync,
+                subtitle = "Needs folder-sync protocol support — not in this build yet",
+                onClick = { protocolNote = "Watch-folder auto-sync needs a folder-sync protocol between devices, which this build does not have yet. Nothing is synced in the background." },
+                modifier = Modifier.testTag("settings_watch_folder")
+            )
+            LaneRowDivider(insetStart = 52)
+            LaneRow(
+                title = "Expiring drop links",
+                icon = Icons.Default.Link,
+                subtitle = "Needs drop-link protocol support — not in this build yet",
+                onClick = { protocolNote = "Expiring drop links need server-issued, expiring link tokens, which this build does not have yet. Use the address QR and PIN on Home instead." },
+                modifier = Modifier.testTag("settings_drop_links")
+            )
+        }
+        protocolNote?.let { note ->
+            androidx.compose.material3.AlertDialog(
+                onDismissRequest = { protocolNote = null },
+                title = { Text("Not yet available") },
+                text = { Text(note) },
+                confirmButton = {
+                    androidx.compose.material3.TextButton(onClick = { protocolNote = null }) { Text("OK") }
+                }
+            )
+        }
+
+        // ── More ─────────────────────────────────────────────────────────────
+        if (onOpenNotifications != null || onOpenHelp != null || onOpenAbout != null) {
+            LaneRowLabel("More")
+            LaneRowGroup {
+                if (onOpenNotifications != null) {
+                    LaneRow(
+                        title = "Notifications",
+                        icon = Icons.Default.NotificationsActive,
+                        subtitle = "What ByLane may alert you about",
+                        onClick = onOpenNotifications,
+                        modifier = Modifier.testTag("settings_open_notifications")
+                    )
+                }
+                if (onOpenHelp != null) {
+                    if (onOpenNotifications != null) LaneRowDivider(insetStart = 52)
+                    LaneRow(
+                        title = "Help & support",
+                        icon = Icons.Default.HelpOutline,
+                        subtitle = "Guides, hotspot setup, reporting a problem",
+                        onClick = onOpenHelp,
+                        modifier = Modifier.testTag("settings_open_help")
+                    )
+                }
+                if (onOpenAbout != null) {
+                    LaneRowDivider(insetStart = 52)
+                    LaneRow(
+                        title = "About ByLane",
+                        icon = Icons.Default.Info,
+                        subtitle = "Version, licence and links",
+                        onClick = onOpenAbout,
+                        modifier = Modifier.testTag("settings_open_about")
+                    )
+                }
+            }
         }
 
         Spacer(Modifier.height(8.dp))

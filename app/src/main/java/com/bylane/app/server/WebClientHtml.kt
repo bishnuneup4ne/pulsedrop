@@ -18,7 +18,7 @@ object WebClientHtml {
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
-  <meta name="theme-color" id="themeColor" content="#FFFFFF">
+  <meta name="theme-color" id="themeColor" content="#F2F2F7">
   <title>ByLane - Private Local File Share</title>
   <script>
     /*
@@ -43,29 +43,29 @@ object WebClientHtml {
       any colour written outside it.
     */
     :root, [data-theme="light"] {
-      --bg: #FFFFFF;              /* app background */
-      --surface: #F8F8F8;         /* primary surface: cards, rails, panels */
+      --bg: #F2F2F7;              /* app background */
+      --surface: #FFFFFF;         /* primary surface: cards, rails, panels */
       --surface-2: #FFFFFF;       /* elevated: dialogs, menus, toasts, anything floating above */
-      --sunken: #F2F2F4;          /* wells: inputs, tracks, code */
-      --highlight: #EEEEF1;       /* selected or hovered row wash */
+      --sunken: #E3E3E8;          /* wells: inputs, tracks, code */
+      --highlight: #E9E9EB;       /* selected or hovered row wash */
 
-      --text: #171717;
-      --muted: #71717A;
-      --faint: #9A9AA3;
+      --text: #000000;
+      --muted: #6E6E73;
+      --faint: #8A8A8E;
       --text-inverse: #FFFFFF;    /* ink for a surface painted with --text */
 
-      --hairline: #E7E7EA;
-      --hairline-strong: #D3D3D8;
+      --hairline: #E5E5EA;
+      --hairline-strong: #D1D1D6;
 
-      --accent: #4F46E5;
-      --accent-hover: #4338CA;
-      --accent-tint: #E5E4FC;
-      --accent-tint-fg: #312C8C;
+      --accent: #0066D6;
+      --accent-hover: #0057B8;
+      --accent-tint: #E1EFFF;
+      --accent-tint-fg: #004C9E;
       --on-accent: #FFFFFF;
 
       /* Indicator and text are separate colours on purpose: the vivid one is for a dot, an icon or
          a border, and only the darker -text variant clears AA as words on the tint beside it. */
-      --success: #16A34A;
+      --success: #0A7C42;
       --success-text: #166534;
       --success-tint: #DCFCE8;
       --warn: #B45309;
@@ -75,7 +75,7 @@ object WebClientHtml {
       --error-text: #991B1B;
       --error-tint: #FEE2E2;
 
-      --t-blue-bg: #E5E4FC;   --t-blue-fg: #312C8C;
+      --t-blue-bg: #E1EFFF;   --t-blue-fg: #004C9E;
       --t-green-bg: #DCFCE8;  --t-green-fg: #065F32;
       --t-violet-bg: #EDE9FE; --t-violet-fg: #5B21B6;
       --t-amber-bg: #FDEBD3;  --t-amber-fg: #92400E;
@@ -84,7 +84,7 @@ object WebClientHtml {
       --scrim: rgba(9,9,11,0.5);
       --shadow-1: 0 1px 2px rgba(23,23,23,0.05), 0 1px 3px rgba(23,23,23,0.06);
       --shadow-2: 0 6px 20px rgba(23,23,23,0.10);
-      --focus-ring: rgba(79,70,229,0.45);
+      --focus-ring: rgba(0,102,214,0.45);
 
       /*
         The media stage - the call surface and the full-screen attachment viewer. These are the
@@ -92,29 +92,31 @@ object WebClientHtml {
         --bg with alpha, a line or chip is --muted with alpha, a panel is the elevated surface. The
         feed itself stays black (--stage-black) whatever is painted around it.
       */
-      --stage-bg: #FFFFFF;
-      --stage-surface: #F8F8F8;
+      --stage-bg: #F2F2F7;
+      --stage-surface: #FFFFFF;
       --stage-panel: rgba(255, 255, 255, .86);
-      --stage-line: rgba(113, 113, 122, .3);
-      --stage-line-soft: rgba(113, 113, 122, .2);
-      --stage-line-faint: rgba(113, 113, 122, .14);
-      --stage-wash: rgba(113, 113, 122, .06);
-      --stage-wash-hover: rgba(113, 113, 122, .16);
-      --stage-chip: rgba(113, 113, 122, .18);
-      --stage-scrim: rgba(255, 255, 255, .74);
-      --stage-scrim-soft: rgba(255, 255, 255, .62);
-      --stage-scrim-strong: rgba(255, 255, 255, .92);
-      --stage-scrim-mid: rgba(255, 255, 255, .4);
-      --stage-clear: rgba(255, 255, 255, 0);
-      --stage-text: #171717;
-      --stage-muted: #71717A;
-      --stage-accent: #312C8C;
-      --stage-good: #16A34A;
+      --stage-line: rgba(110, 110, 115, .3);
+      --stage-line-soft: rgba(110, 110, 115, .2);
+      --stage-line-faint: rgba(110, 110, 115, .14);
+      --stage-wash: rgba(110, 110, 115, .06);
+      --stage-wash-hover: rgba(110, 110, 115, .16);
+      --stage-chip: rgba(110, 110, 115, .18);
+      --stage-scrim: rgba(242, 242, 247, .74);
+      --stage-scrim-soft: rgba(242, 242, 247, .62);
+      --stage-scrim-strong: rgba(242, 242, 247, .92);
+      --stage-scrim-mid: rgba(242, 242, 247, .4);
+      --stage-clear: rgba(242, 242, 247, 0);
+      --stage-text: #000000;
+      --stage-muted: #6E6E73;
+      --stage-accent: #004C9E;
+      --stage-good: #0A7C42;
       --stage-on-good: #FFFFFF;
       --stage-good-tint: #DCFCE8;
       --stage-on-good-tint: #166534;
       --stage-bad: #DC2626;
       --stage-on-bad: #FFFFFF;
+      --stage-bad-tint: #FEE2E2;
+      --stage-on-bad-tint: #991B1B;
       --stage-black: #000000;
       /* Initials sit on a per-contact identity colour, not a theme colour - see LaneAvatarPalette. */
       --avatar-ink: #FFFFFF;
@@ -910,6 +912,7 @@ object WebClientHtml {
     .dock-btn:active { transform: scale(.93); }
     .dock-btn.active { background: var(--stage-text); color: var(--stage-bg); }
     .dock-btn.danger { background: var(--stage-bad); color: var(--stage-on-bad); }
+    .call-kicker.bad { background: var(--stage-bad-tint); color: var(--stage-on-bad-tint); }
     .dock-btn.good { background: var(--stage-good); color: var(--stage-on-good); }
     .dock-btn[disabled] { opacity: .35; cursor: not-allowed; }
     /* The slash paths live in the same svg as their base icon and only surface when the

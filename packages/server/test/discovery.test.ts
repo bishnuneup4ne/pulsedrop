@@ -67,3 +67,42 @@ test('name codec rejects oversized labels', () => {
   const { name } = decodeDnsName(encodeDnsName('a.b.local'), 0);
   assert.equal(name, 'a.b.local');
 });
+
+test('hostName is linear-time on dash runs (CodeQL polynomial regex)', async () => {
+  const { hostName, instanceName } = await import('../src/discovery.ts');
+  const start = Date.now();
+  const host = hostName('a' + '-'.repeat(120_000) + 'b');
+  assert.ok(Date.now() - start < 1000, 'hostName must not backtrack quadratically');
+  assert.equal(host, 'a-b.local');
+  assert.equal(hostName('---John Laptop!!---'), 'john-laptop.local');
+  assert.equal(hostName('!!!'), 'bylane.local');
+  // Long aliases truncate to a valid label instead of killing announce.
+  const long = buildAnnouncement({ alias: 'x'.repeat(200), port: 53321, address: '127.0.0.1' });
+  const peers = peersFromMessages([parseDnsMessage(long)]);
+  assert.equal(peers.length, 1);
+  assert.ok((peers[0]?.alias.length ?? 99) <= 63);
+  assert.ok(instanceName('y'.repeat(200)).length < 100);
+  assert.throws(() => buildAnnouncement({ alias: 'Box', port: 70000 }), RangeError);
+});
+
+test('peers aggregate case-insensitively (DNS names are case-insensitive)', () => {
+  const packet = buildAnnouncement({ alias: 'Box', port: 53321, address: '10.0.0.5' });
+  const msg = parseDnsMessage(packet);
+  for (const rec of msg.answers) {
+    rec.name = rec.name.toUpperCase();
+    if (rec.ptr) rec.ptr = rec.ptr.toUpperCase();
+    if (rec.srv) rec.srv.target = rec.srv.target.toUpperCase();
+  }
+  const peers = peersFromMessages([msg]);
+  assert.equal(peers.length, 1);
+  assert.equal(peers[0]?.port, 53321);
+  assert.equal(peers[0]?.address, '10.0.0.5');
+});
+
+test('decodeDnsName caps total name length via compression jumps', () => {
+  // Two 63-byte labels then a pointer back to the start, repeated: the
+  // stitched name would exceed 255 bytes and must be rejected.
+  const label = Buffer.concat([Buffer.from([63]), Buffer.alloc(63, 0x61)]);
+  const buf = Buffer.concat([label, label, Buffer.from([0xc0, 0x00])]);
+  assert.throws(() => decodeDnsName(buf, 0), /too long|loop/);
+});

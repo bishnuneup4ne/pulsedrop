@@ -2,7 +2,7 @@
 
 **Wire-speed files. Zero cloud.**
 
-> ByLane is the new name for ByLane. The repository has been renamed; the
+> ByLane is the new name for PulseDrop. The repository has been renamed; the
 > Android package identity is unchanged for now so installed copies keep
 > upgrading in place. See [ADR 0001](docs/adr/0001-engine-choice.md) for the
 > migration plan and what deliberately has not changed yet.
@@ -86,7 +86,7 @@ on demand.
 ### Verifying a downloaded APK
 
 Every release attaches one APK, signed with APK Signature Scheme v2 + v3. From 1.7.0 the file is
-named `app-release.apk`; 1.6.0 and earlier used `ByLane-<version>.apk`, so the release **tag**,
+named `app-release.apk`; 1.6.0 and earlier used `PulseDrop-<version>.apk`, so the release **tag**,
 not the filename, is what tells versions apart. To confirm the file you downloaded is
 byte-for-byte what this repository published, compare its SHA-256
 (`sha256sum app-release.apk`) against the hash in the release notes or in the "VirusTotal scan: v…"
@@ -205,7 +205,7 @@ running it for pay is not allowed without a separate agreement from the authors.
 Every copy you distribute has to carry the licence text and this notice:
 
 ```
-Required Notice: Copyright (c) 2026 The ByLane authors
+Required Notice: Copyright (c) 2026 The PulseDrop authors
 ```
 
 This is not an open-source licence in the OSI sense — it restricts commercial use on purpose.
