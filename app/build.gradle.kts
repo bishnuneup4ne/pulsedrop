@@ -161,15 +161,26 @@ configurations.configureEach {
 // idle-condition list — green standalone, red only late in a full run). A bigger heap delays it;
 // one JVM per test class prevents it — every Compose sandbox then dies with its class.
 //
-// The --add-opens set is Robolectric's documented requirement on JDK 17+ (CI runs JDK 21):
+// The --add-opens set is Robolectric's documented requirement on JDK 17+:
 // its sandbox reflectively accesses JDK internals (java.lang/java.io/java.security/…), and
 // without these the reflective calls throw IllegalAccessException. 4.16.1 got away without
 // them on this suite; 4.17 does not. MaxMetaspaceSize is raised for the same bump: the
 // SDK 36 android-all sandbox plus the Bouncy Castle 1.87 multi-release jars load enough
 // classes per forked JVM to hit the default metaspace cap (OutOfMemoryError: Metaspace).
+//
+// Test JVM is pinned to Java 21 even though the Gradle daemon runs on 25
+// (gradle/gradle-daemon-jvm.properties): Robolectric's SDK 36 sandbox requires Java 21,
+// and on 25 its reflective/native access hits the newer JDK's restrictions
+// (IllegalAccessException across the Robolectric suite). CI already installs Temurin 21,
+// and the foojay resolver in settings.gradle.kts can provision it anywhere else.
 tasks.withType<Test> {
   maxHeapSize = "2g"
   setForkEvery(1L)
+  javaLauncher.set(
+    extensions.getByType(JavaToolchainService::class.java).launcherFor {
+      languageVersion.set(JavaLanguageVersion.of(21))
+    }
+  )
   jvmArgs(
     "--add-opens=java.base/java.lang=ALL-UNNAMED",
     "--add-opens=java.base/java.util=ALL-UNNAMED",
