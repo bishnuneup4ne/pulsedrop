@@ -141,11 +141,57 @@ dependencies {
   "ksp"(libs.androidx.room.compiler)
 }
 
+// Keep the bundled conscrypt-android off the host-side unit-test classpaths. It ships
+// Android-ABI native libraries that cannot load on the CI JVM, and its org.conscrypt
+// classes shadow the JVM Conscrypt (conscrypt-openjdk-uber) that Robolectric itself
+// installs as a JCA provider — whichever copy the classloader picks first wins for
+// both, so Robolectric's own provider setup can die with UnsatisfiedLinkError before
+// any test runs, and PulseDropApp.onCreate (instantiated by every Robolectric test)
+// must never try to register the Android build in the JVM-global provider list.
+// Robolectric's copy stays on the test classpath, so org.conscrypt still resolves in
+// tests; the APK and instrumented (androidTest) classpaths are untouched.
+configurations.configureEach {
+  if (name.contains("UnitTest")) {
+    exclude(mapOf("group" to "org.conscrypt", "module" to "conscrypt-android"))
+  }
+}
+
 // Robolectric accumulates every sandbox it builds inside one test JVM; near the tail of the
 // suite that GC-thrashes and Compose's busy-wait idle check livelocks (AppNotIdle with an empty
 // idle-condition list — green standalone, red only late in a full run). A bigger heap delays it;
 // one JVM per test class prevents it — every Compose sandbox then dies with its class.
+//
+// The --add-opens set is Robolectric's documented requirement on JDK 17+:
+// its sandbox reflectively accesses JDK internals (java.lang/java.io/java.security/…), and
+// without these the reflective calls throw IllegalAccessException. 4.16.1 got away without
+// them on this suite; 4.17 does not. MaxMetaspaceSize is raised for the same bump: the
+// SDK 36 android-all sandbox plus the Bouncy Castle multi-release jars load enough
+// classes per forked JVM to hit the default metaspace cap (OutOfMemoryError: Metaspace).
+//
+// Test JVM is pinned to Java 21 even though the Gradle daemon runs on 25
+// (gradle/gradle-daemon-jvm.properties): Robolectric's SDK 36 sandbox requires Java 21,
+// and on 25 its reflective/native access hits the newer JDK's restrictions
+// (IllegalAccessException across the Robolectric suite). CI already installs Temurin 21,
+// and the foojay resolver in settings.gradle.kts can provision it anywhere else.
+val javaToolchains = extensions.getByType(JavaToolchainService::class.java)
 tasks.withType<Test> {
   maxHeapSize = "2g"
   setForkEvery(1L)
+  javaLauncher.set(
+    javaToolchains.launcherFor {
+      languageVersion.set(JavaLanguageVersion.of(21))
+    }
+  )
+  jvmArgs(
+    "--add-opens=java.base/java.lang=ALL-UNNAMED",
+    "--add-opens=java.base/java.util=ALL-UNNAMED",
+    "--add-opens=java.base/java.io=ALL-UNNAMED",
+    "--add-opens=java.base/java.net=ALL-UNNAMED",
+    "--add-opens=java.base/java.security=ALL-UNNAMED",
+    "--add-opens=java.base/java.text=ALL-UNNAMED",
+    "--add-opens=java.base/jdk.internal.access=ALL-UNNAMED",
+    "--add-opens=java.desktop/java.awt.font=ALL-UNNAMED",
+    "--add-opens=jdk.compiler/com.sun.tools.javac.api=ALL-UNNAMED",
+    "-XX:MaxMetaspaceSize=1g",
+  )
 }

@@ -1,5 +1,9 @@
 # ByLane
 
+> ByLane is the new name for PulseDrop; the repository has been renamed and the
+> Android package identity is unchanged for now, so installed copies keep
+> upgrading in place. See [ADR 0001](adr/0001-engine-choice.md).
+
 **Local-network file drop, chat and video calls — your phone is the server.**
 
 ByLane turns an Android phone into a web server for the devices around it. Any laptop,
@@ -36,7 +40,7 @@ The phone hosting the room can be any one phone — nobody else has to start a s
 | Screen share | A 1:1 share to a phone that can display it is encoded by the hardware H.264 block instead of converted to JPEG per frame; everything else keeps the JPEG lane |
 | Browser client | Full responsive web UI served by the phone — upload, files, chats, history and details views |
 | Pairing | ECDH key agreement with a 6-digit safety code you compare out of band; works even when one side runs no server |
-| Versions | Devices exchange their release and capability list at pairing and discovery; features a peer is too old for say "needs ByLane 1.6 or newer on <name>" |
+| Versions | Devices exchange their release and capability list at pairing and discovery; features a peer is too old for say "needs PulseDrop 1.6 or newer on <name>" |
 | Security | Optional 4-digit PIN with per-IP lockout, AES-GCM upload proofs, self-signed LAN TLS, HKDF v2 key derivation for new pairings |
 
 ## Quick start
@@ -61,14 +65,19 @@ The phone hosting the room can be any one phone — nobody else has to start a s
 - [Capabilities and Versioning](Capabilities-and-Versioning.md) — the capability strings and how mixed-version rooms decide what to send
 - [HTTP API](HTTP-API.md) — every endpoint the phone serves, including the relay
 - [Authorization Matrix](Authorization-Matrix.md) — what each endpoint demands of the caller, which scopes it applies, and the gaps still open
-- [Protocol v2](Protocol-V2.md) — the wire spec: frame types, control messages, compatibility
+- [Protocol v2](Protocol-V2.md) — the wire spec the Android app speaks: frame types, control messages, compatibility
+- [Protocol v3](Protocol-V3.md) — the post-quantum wire protocol in `packages/server`; does not interoperate with the Android app yet
+- [ByLane Security Core](ByLane-Security-Core.md) — Phase 1 primitives in `packages/core-security` and the spec conflicts still open
+- [Phase 3 Android Security](Phase3-Android-Security.md) — Conscrypt, `FLAG_SECURE` and the opt-in biometric lock
+- [ADR 0001](adr/0001-engine-choice.md) — why the Android core is evolved rather than rewritten, and what deliberately has not been renamed
 - [Browser Calls (HTTPS)](Browser-Calls-HTTPS.md) — why the secure address matters, cert warning
 - [Building from Source](Building-from-Source.md) — toolchain, Gradle, release signing
 - [Troubleshooting](Troubleshooting.md) — install errors, calls, shares, dataSync quota
+- Operations: [Issue Backlog](operations/Issue-Backlog.md), [Performance Baseline](operations/Performance-Baseline.md), [AWS Deployment Inventory](operations/AWS-Deployment-Inventory.md)
 
 ## Project facts
 
-- Package: `com.bylane.app` · this tree: versionName `2.2.0`, versionCode `15`
+- Package: `com.pulsedrop.app` · this tree: versionName `2.2.0`, versionCode `15`
 - minSdk 24 / targetSdk 36 · Kotlin + Jetpack Compose · NanoHTTPD embedded server
 - License: PolyForm Noncommercial 1.0.0 (see `LICENSE` in the repository)
 - Source: https://github.com/bishnuneup4ne/bylane

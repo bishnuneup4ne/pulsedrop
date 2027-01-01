@@ -463,10 +463,13 @@ fun MainScreen(viewModel: MainViewModel) {
                 LaneHeader(
                     title = selectedSection.title,
                     isTopLevel = selectedSection.isTab,
+                    subtitle = "${serverState.deviceName} · Local",
                     isRunning = serverState.isRunning,
                     onBack = { selectedSection = selectedSection.parentTab },
                     onScanQr = { launchScanner() },
                     onToggleServer = requestToggleServer,
+                    deviceName = serverState.deviceName,
+                    onAvatarClick = { selectSection(LaneSection.SETTINGS) },
                     modifier = Modifier.statusBarsPadding()
                 )
             },

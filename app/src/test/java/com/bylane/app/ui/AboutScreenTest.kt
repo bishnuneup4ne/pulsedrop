@@ -181,7 +181,7 @@ class AboutScreenTest {
         compose.onNodeWithText("2.3.1", substring = true).assertIsDisplayed()
         compose.onNodeWithText("BSD-3-Clause").assertIsDisplayed()
         scrollTo("about_dep_com.squareup.okhttp3:okhttp")
-        compose.onNodeWithText("4.10.0", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("5.5.1", substring = true).assertIsDisplayed()
     }
 
     @Test

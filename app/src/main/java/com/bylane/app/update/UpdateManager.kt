@@ -57,7 +57,10 @@ internal fun sortReleases(list: List<ReleaseInfo>): List<ReleaseInfo> = list.sor
 class UpdateManager(private val context: Context, private val scope: CoroutineScope) {
 
     companion object {
-        private const val REPO = "bishnuneup4ne/bylane"
+        // The repository was renamed pulsedrop -> bylane. Do not rely on GitHub's
+        // rename redirect here: it dies the day a new `pulsedrop` repo is created
+        // under this owner, and the updater would then poll that repo's releases.
+        internal const val REPO = "bishnuneup4ne/bylane"
         private const val LATEST_URL = "https://api.github.com/repos/$REPO/releases/latest"
         private const val RELEASES_URL = "https://api.github.com/repos/$REPO/releases"
 
@@ -185,7 +188,7 @@ class UpdateManager(private val context: Context, private val scope: CoroutineSc
                     }
                     val info = UpdateInfo(
                         versionName = version,
-                        releaseName = json.optString("name", "ByLane $version"),
+                        releaseName = json.optString("name", "PulseDrop $version"),
                         notes = json.optString("body").take(1200),
                         downloadUrl = url,
                         sizeBytes = size
@@ -283,7 +286,7 @@ class UpdateManager(private val context: Context, private val scope: CoroutineSc
 
     private fun apkFile(version: String): File? = try {
         val dir = File(context.getExternalFilesDir(null), "updates").apply { mkdirs() }
-        File(dir, "bylane-$version.apk")
+        File(dir, "pulsedrop-$version.apk")
     } catch (e: Exception) {
         null
     }

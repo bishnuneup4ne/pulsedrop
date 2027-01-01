@@ -161,14 +161,9 @@ fun rememberLanePalette(): LaneColors {
         prefs.registerOnSharedPreferenceChangeListener(listener)
         onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
     }
-    val mode = androidx.compose.runtime.remember(tick) { prefs.getString("mode", "system") }
     val accentName = androidx.compose.runtime.remember(tick) { prefs.getString("accent", "ByLane blue") }
-    val dark = when (mode) {
-        "dark" -> true
-        "light" -> false
-        else -> androidx.compose.foundation.isSystemInDarkTheme()
-    }
-    val base = if (dark) DarkColors else LightColors
+    // Light only (John, v8): no dark theme, whatever older builds stored in "mode".
+    val base = LightColors
     val accent = LaneAppearance.accents.firstOrNull { it.first == accentName }?.second
     return if (accent == null || accentName == "ByLane blue") base else base.withAccent(accent)
 }
@@ -225,7 +220,7 @@ internal val disabledContentAlpha = 0.42f
 object LaneAppearance {
     const val PREFS = "bylane_theme"
     val accents: List<Pair<String, Color>> = listOf(
-        "ByLane blue" to Color(0xFF0066D6),
+        "ByLane blue" to Color(0xFF162E63),
         "Lane green" to Color(0xFF0A7C42),
         "Ocean" to Color(0xFF0284C7),
         "Violet" to Color(0xFF7C3AED),

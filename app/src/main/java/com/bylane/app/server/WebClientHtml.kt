@@ -18,7 +18,7 @@ object WebClientHtml {
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
-  <meta name="theme-color" id="themeColor" content="#F2F2F7">
+  <meta name="theme-color" id="themeColor" content="#F5F7F9">
   <title>ByLane - Private Local File Share</title>
   <script>
     /*
@@ -43,24 +43,24 @@ object WebClientHtml {
       any colour written outside it.
     */
     :root, [data-theme="light"] {
-      --bg: #F2F2F7;              /* app background */
+      --bg: #F5F7F9;              /* app background */
       --surface: #FFFFFF;         /* primary surface: cards, rails, panels */
       --surface-2: #FFFFFF;       /* elevated: dialogs, menus, toasts, anything floating above */
-      --sunken: #E3E3E8;          /* wells: inputs, tracks, code */
-      --highlight: #E9E9EB;       /* selected or hovered row wash */
+      --sunken: #F0F2F5;          /* wells: inputs, tracks, code */
+      --highlight: #E3F5F1;       /* selected or hovered row wash */
 
-      --text: #000000;
-      --muted: #6E6E73;
-      --faint: #8A8A8E;
+      --text: #111827;
+      --muted: #6B7280;
+      --faint: #9CA3AF;
       --text-inverse: #FFFFFF;    /* ink for a surface painted with --text */
 
-      --hairline: #E5E5EA;
-      --hairline-strong: #D1D1D6;
+      --hairline: #E5E7EB;
+      --hairline-strong: #D1D5DB;
 
-      --accent: #0066D6;
-      --accent-hover: #0057B8;
-      --accent-tint: #E1EFFF;
-      --accent-tint-fg: #004C9E;
+      --accent: #162E63;
+      --accent-hover: #10234D;
+      --accent-tint: #E3F5F1;
+      --accent-tint-fg: #0B6B57;
       --on-accent: #FFFFFF;
 
       /* Indicator and text are separate colours on purpose: the vivid one is for a dot, an icon or
@@ -75,7 +75,7 @@ object WebClientHtml {
       --error-text: #991B1B;
       --error-tint: #FEE2E2;
 
-      --t-blue-bg: #E1EFFF;   --t-blue-fg: #004C9E;
+      --t-blue-bg: #E3F5F1;   --t-blue-fg: #0B6B57;
       --t-green-bg: #DCFCE8;  --t-green-fg: #065F32;
       --t-violet-bg: #EDE9FE; --t-violet-fg: #5B21B6;
       --t-amber-bg: #FDEBD3;  --t-amber-fg: #92400E;
@@ -84,7 +84,7 @@ object WebClientHtml {
       --scrim: rgba(9,9,11,0.5);
       --shadow-1: 0 1px 2px rgba(23,23,23,0.05), 0 1px 3px rgba(23,23,23,0.06);
       --shadow-2: 0 6px 20px rgba(23,23,23,0.10);
-      --focus-ring: rgba(0,102,214,0.45);
+      --focus-ring: rgba(22,46,99,0.45);
 
       /*
         The media stage - the call surface and the full-screen attachment viewer. These are the
@@ -92,23 +92,23 @@ object WebClientHtml {
         --bg with alpha, a line or chip is --muted with alpha, a panel is the elevated surface. The
         feed itself stays black (--stage-black) whatever is painted around it.
       */
-      --stage-bg: #F2F2F7;
+      --stage-bg: #F5F7F9;
       --stage-surface: #FFFFFF;
       --stage-panel: rgba(255, 255, 255, .86);
-      --stage-line: rgba(110, 110, 115, .3);
-      --stage-line-soft: rgba(110, 110, 115, .2);
-      --stage-line-faint: rgba(110, 110, 115, .14);
-      --stage-wash: rgba(110, 110, 115, .06);
-      --stage-wash-hover: rgba(110, 110, 115, .16);
-      --stage-chip: rgba(110, 110, 115, .18);
-      --stage-scrim: rgba(242, 242, 247, .74);
-      --stage-scrim-soft: rgba(242, 242, 247, .62);
-      --stage-scrim-strong: rgba(242, 242, 247, .92);
-      --stage-scrim-mid: rgba(242, 242, 247, .4);
-      --stage-clear: rgba(242, 242, 247, 0);
-      --stage-text: #000000;
-      --stage-muted: #6E6E73;
-      --stage-accent: #004C9E;
+      --stage-line: rgba(107, 114, 128, .3);
+      --stage-line-soft: rgba(107, 114, 128, .2);
+      --stage-line-faint: rgba(107, 114, 128, .14);
+      --stage-wash: rgba(107, 114, 128, .06);
+      --stage-wash-hover: rgba(107, 114, 128, .16);
+      --stage-chip: rgba(107, 114, 128, .18);
+      --stage-scrim: rgba(245, 247, 249, .74);
+      --stage-scrim-soft: rgba(245, 247, 249, .62);
+      --stage-scrim-strong: rgba(245, 247, 249, .92);
+      --stage-scrim-mid: rgba(245, 247, 249, .4);
+      --stage-clear: rgba(245, 247, 249, 0);
+      --stage-text: #111827;
+      --stage-muted: #6B7280;
+      --stage-accent: #0B6B57;
       --stage-good: #0A7C42;
       --stage-on-good: #FFFFFF;
       --stage-good-tint: #DCFCE8;

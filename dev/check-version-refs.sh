@@ -38,6 +38,20 @@ grep -q "\`$version_name\` in this tree" docs/Protocol-V2.md \
 
 grep -q "Gradle $gradle_version" CONTRIBUTING.md \
   || fail "CONTRIBUTING.md must name the wrapper's Gradle $gradle_version"
+grep -q "Gradle $gradle_version" README.md \
+  || fail "README.md must name the wrapper's Gradle $gradle_version"
+
+# AboutScreen lists runtime dependency versions for licence attribution; they must match
+# gradle/libs.versions.toml, the single source of truth the build resolves from.
+about_screen=app/src/main/java/com/pulsedrop/app/ui/screens/AboutScreen.kt
+for key in coreKtx activityCompose composeBom lifecycleRuntimeKtx roomRuntime \
+    kotlinxCoroutinesAndroid coilCompose okhttp nanohttpd bouncycastle zxing \
+    zxingAndroidEmbedded conscrypt biometric; do
+  dep_version=$(sed -n "s/^$key = \"\([^\"]*\)\".*/\1/p" gradle/libs.versions.toml | head -1)
+  [ -n "$dep_version" ] || fail "cannot read $key from gradle/libs.versions.toml"
+  grep -q "\"$dep_version\"" "$about_screen" \
+    || fail "AboutScreen.kt must list $key $dep_version from gradle/libs.versions.toml"
+done
 grep -q "\`compileSdk\` $compile_sdk\b" CONTRIBUTING.md \
   || fail "CONTRIBUTING.md must name this build's compileSdk $compile_sdk"
 

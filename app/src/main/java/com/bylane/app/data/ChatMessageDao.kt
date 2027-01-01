@@ -75,7 +75,7 @@ interface ChatMessageDao {
     @Transaction
     suspend fun record(message: ChatMessageEntity, displayName: String, countsAsUnread: Boolean) {
         val previous = findById(message.id)
-        val row = if (previous == null) message else message.copy(
+        val merged = if (previous == null) message else message.copy(
             reaction = message.reaction ?: previous.reaction,
             reactionSender = message.reactionSender ?: previous.reactionSender,
             readAt = message.readAt ?: previous.readAt,
@@ -84,9 +84,14 @@ interface ChatMessageDao {
             // must not bring a deleted message back.
             deleted = message.deleted || previous.deleted
         )
+        // The flag alone does not do that: a redelivered copy still carries its text, and writing
+        // it back would leave the words on the row, in the index below and in the thread preview
+        // even though the bubble draws blank. A tombstone is stored the way strikeOut leaves one.
+        val row = if (merged.deleted) merged.copy(text = "", reaction = null, reactionSender = null)
+        else merged
         insertMessage(row)
         deleteFtsFor(row.id)
-        insertFts(ChatMessageFts(row.id, row.sender, row.text))
+        if (!row.deleted) insertFts(ChatMessageFts(row.id, row.sender, row.text))
         bumpConversation(row, displayName, countsAsUnread && previous == null)
     }
 
@@ -114,8 +119,18 @@ interface ChatMessageDao {
      */
     @Transaction
     suspend fun edit(id: String, text: String, at: Long) {
+        val before = findById(id) ?: return
+        // An edit must not resurrect a tombstone either; ChatStore.editIfMine already refuses
+        // one, and the DAO keeps the same rule for any other caller.
+        if (before.deleted) return
         stampEdit(id, text, at)
         reindex(id) ?: return
+        // The thread list previews the last message's text, and nothing else rewrites it until
+        // the next message arrives — the same stale copy strikeOut clears, one edit earlier.
+        val conversation = findConversation(before.threadId ?: ROOM_KEY) ?: return
+        if (conversation.lastMessageAt == before.timestamp) {
+            updateConversation(conversation.copy(lastText = text))
+        }
     }
 
     @Query("UPDATE chat_message SET text = :text, editedAt = :at WHERE id = :id")
@@ -150,7 +165,9 @@ interface ChatMessageDao {
     suspend fun reindex(id: String): ChatMessageEntity? {
         val row = findById(id) ?: return null
         deleteFtsFor(id)
-        insertFts(ChatMessageFts(id, row.sender, row.text))
+        // A tombstone has no index entry (strikeOut deleted it); re-adding one would make the
+        // sender's name find a message whose words are gone.
+        if (!row.deleted) insertFts(ChatMessageFts(id, row.sender, row.text))
         return row
     }
 

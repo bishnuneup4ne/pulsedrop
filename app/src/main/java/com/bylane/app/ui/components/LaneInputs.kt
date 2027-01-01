@@ -532,53 +532,42 @@ fun LaneTabs(
     counts: List<Int?> = emptyList()
 ) {
     val c = LocalLaneColors.current
-    TabRow(
-        selectedTabIndex = selected,
-        modifier = modifier,
-        containerColor = Color.Transparent,
-        contentColor = c.textPrimary,
-        divider = { Box(Modifier.height(LaneHairline).background(c.borderSubtle)) },
-        indicator = { positions ->
-            val current: TabPosition = positions.getOrNull(selected) ?: return@TabRow
-            TabRowDefaults.SecondaryIndicator(
-                modifier = Modifier.tabIndicatorOffset(current),
-                height = 2.5.dp,
-                color = c.accent
-            )
-        }
+    // Segmented pill: navy selected segment on a sunken track (v7/v8 Files).
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(20.dp))
+            .background(c.surfaceSunken)
+            .padding(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         items.forEachIndexed { index, item ->
             val isSelected = index == selected
             val count = counts.getOrNull(index)
             Box(
                 Modifier
-                    .fillMaxWidth(1f / items.size)
-                    .defaultMinSize(minHeight = 48.dp)
+                    .weight(1f)
+                    .defaultMinSize(minHeight = 40.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(if (isSelected) c.accent else Color.Transparent)
                     .clickable(role = Role.Tab) { onSelect(index) }
                     .semantics {
                         contentDescription = if (count != null) "$item, $count" else item
                     }
-                    .padding(vertical = LaneSpacing.md.dp),
+                    .padding(vertical = 8.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text = item,
+                    text = if (count != null) "$item ($count)" else item,
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                    color = if (isSelected) c.textPrimary else c.textSecondary
+                    color = if (isSelected) c.onAccent else c.textSecondary
                 )
             }
         }
     }
 }
 
-// ── Identity ───────────────────────────────────────────────────────────────
-
-/**
- * The one avatar in the app: initials on a per-contact colour from the identity palette, or a
- * picture when there is one. The browser paints the same six colours, so a peer is the same face
- * on both clients.
- */
 @Composable
 fun LaneAvatar(
     name: String,

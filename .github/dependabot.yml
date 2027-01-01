@@ -5,9 +5,9 @@
 # rather than falling back to something sensible, so Dependabot opened no pull
 # requests at all while the page still showed a green configuration.
 #
-# There is no npm/Yarn manifest here: the JavaScript under `site/` and
-# `dev/` is committed without one, so a Node ecosystem entry would fail to
-# find a lockfile.
+# The JavaScript under `site/` and `dev/` has no npm manifest, but
+# `packages/web-client` does (with a lockfile), so npm updates cover that
+# directory only. The other `packages/*` are dependency-free Node.
 #
 # This covers version updates only. Dependabot *security* updates are a
 # repository setting, not a file in this directory, and still need to be
@@ -27,6 +27,19 @@ updates:
       timezone: Etc/UTC
     # A Gradle upgrade that trips the Android toolchain should be caught here
     # rather than in a release build, so keep the queue short and reviewable.
+    open-pull-requests-limit: 5
+    labels:
+      - dependencies
+
+  - package-ecosystem: npm
+    # Only web-client carries npm dependencies (@noble/*); the other
+    # packages are dependency-free and have no lockfile to update.
+    directory: "/packages/web-client"
+    schedule:
+      interval: weekly
+      day: tuesday
+      time: "06:15"
+      timezone: Etc/UTC
     open-pull-requests-limit: 5
     labels:
       - dependencies

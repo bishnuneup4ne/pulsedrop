@@ -13,8 +13,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.PowerSettingsNew
-import androidx.compose.material.icons.filled.QrCodeScanner
+import androidx.compose.material.icons.rounded.PowerSettingsNew
+import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -30,6 +30,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.bylane.app.R
 import com.bylane.app.ui.theme.LocalLaneColors
 import com.bylane.app.ui.theme.LaneRadius
@@ -43,10 +44,13 @@ import com.bylane.app.ui.theme.LaneRadius
 fun LaneHeader(
     title: String,
     isTopLevel: Boolean,
+    subtitle: String = "Local network",
     isRunning: Boolean,
     onBack: () -> Unit,
     onScanQr: () -> Unit,
     onToggleServer: () -> Unit,
+    deviceName: String = "ByLane",
+    onAvatarClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val c = LocalLaneColors.current
@@ -58,20 +62,22 @@ fun LaneHeader(
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (isTopLevel) {
-            Image(
-                painter = painterResource(R.drawable.app_logo),
-                contentDescription = "ByLane logo",
-                modifier = Modifier.size(32.dp).clip(RoundedCornerShape(LaneRadius.md.dp))
-            )
-            Spacer(Modifier.width(10.dp))
-            Text(
-                text = "ByLane",
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-                color = c.textPrimary,
-                maxLines = 1,
-                modifier = Modifier.weight(1f)
-            )
+            androidx.compose.foundation.layout.Column(Modifier.weight(1f)) {
+                Text(
+                    text = "ByLane",
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = c.textPrimary,
+                    maxLines = 1
+                )
+                Text(
+                    text = subtitle,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = c.textSecondary,
+                    maxLines = 1
+                )
+            }
         } else {
             IconButton(onClick = onBack, modifier = Modifier.testTag("header_back_btn")) {
                 Icon(
@@ -91,9 +97,13 @@ fun LaneHeader(
             )
         }
 
+        if (isTopLevel) {
+            ProfileAvatar(name = deviceName, size = 36.dp, onClick = onAvatarClick)
+            Spacer(Modifier.width(4.dp))
+        }
         IconButton(onClick = onScanQr, modifier = Modifier.testTag("header_scan_qr_btn")) {
             Icon(
-                Icons.Default.QrCodeScanner,
+                Icons.Rounded.QrCodeScanner,
                 contentDescription = "Scan QR code",
                 tint = c.textPrimary
             )
@@ -112,7 +122,7 @@ fun LaneHeader(
         ) {
             Box(contentAlignment = Alignment.Center) {
                 Icon(
-                    imageVector = Icons.Default.PowerSettingsNew,
+                    imageVector = Icons.Rounded.PowerSettingsNew,
                     contentDescription = if (isRunning) "Stop server" else "Start server",
                     modifier = Modifier.size(20.dp)
                 )

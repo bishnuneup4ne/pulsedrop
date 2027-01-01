@@ -144,20 +144,20 @@ fun HomeScreen(
             )
         }
 
-        // Action pills: Send Files (navy), Receive and Scan QR (outline).
+        // Action pills (v7): Send Files navy + Receive outline. Scan lives in the nav.
         item {
             val (navy, onNavy) = laneNavy()
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 androidx.compose.material3.Button(
                     onClick = { onNavigate(LaneSection.SEND_FILES) },
                     modifier = Modifier
-                        .weight(1.25f)
-                        .height(48.dp)
+                        .weight(1f)
+                        .height(46.dp)
                         .testTag("home_send_btn"),
-                    shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp),
+                    shape = androidx.compose.foundation.shape.RoundedCornerShape(26.dp),
                     colors = androidx.compose.material3.ButtonDefaults.buttonColors(
                         containerColor = navy, contentColor = onNavy
                     )
@@ -174,25 +174,13 @@ fun HomeScreen(
                     onClick = { onNavigate(LaneSection.RECEIVE_FILES) },
                     modifier = Modifier
                         .weight(1f)
-                        .height(48.dp)
+                        .height(46.dp)
                         .testTag("home_receive_btn"),
                     shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp)
                 ) {
                     Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(19.dp))
                     Spacer(Modifier.width(6.dp))
                     Text("Receive", color = c.textPrimary, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                }
-                androidx.compose.material3.OutlinedButton(
-                    onClick = onScanQr,
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(48.dp)
-                        .testTag("home_scan_qr_btn"),
-                    shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp)
-                ) {
-                    Icon(Icons.Default.QrCodeScanner, contentDescription = null, modifier = Modifier.size(19.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("Scan QR", color = c.textPrimary, fontWeight = FontWeight.SemiBold, maxLines = 1)
                 }
             }
         }
@@ -322,6 +310,28 @@ fun HomeScreen(
                         modifier = Modifier.testTag("home_manage_devices_btn")
                     ) { Text("Manage all", style = MaterialTheme.typography.labelLarge) }
                 }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                ) {
+                    com.bylane.app.ui.components.ProfileAvatar(name = serverState.deviceName, size = 40.dp)
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            "You · ${serverState.deviceName}",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = c.textPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            if (serverState.isRunning) "Visible on this network" else "Not serving",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = c.textSecondary
+                        )
+                    }
+                }
+                LaneRowDivider(insetStart = 68)
                 nearbyPeers.take(3).forEachIndexed { index, peer ->
                     if (index > 0) LaneRowDivider(insetStart = 52)
                     LaneRow(
@@ -646,20 +656,20 @@ private fun LiveActivityCard(
                     Box(
                         Modifier
                             .fillMaxWidth()
-                            .height(6.dp)
-                            .clip(androidx.compose.foundation.shape.RoundedCornerShape(3.dp))
+                            .height(4.dp)
+                            .clip(androidx.compose.foundation.shape.RoundedCornerShape(2.dp))
                             .background(c.borderSubtle)
                     ) {
                         Box(
                             Modifier
                                 .fillMaxWidth(item.progress.coerceIn(0f, 1f))
-                                .height(6.dp)
-                                .clip(androidx.compose.foundation.shape.RoundedCornerShape(3.dp))
+                                .height(4.dp)
+                                .clip(androidx.compose.foundation.shape.RoundedCornerShape(2.dp))
                                 .background(
                                     androidx.compose.ui.graphics.Brush.horizontalGradient(
                                         listOf(
-                                            androidx.compose.ui.graphics.Color(0xFF0A84FF),
-                                            androidx.compose.ui.graphics.Color(0xFF30D158)
+                                            androidx.compose.ui.graphics.Color(0xFF162E63),
+                                            androidx.compose.ui.graphics.Color(0xFF1AB394)
                                         )
                                     )
                                 )

@@ -3,7 +3,7 @@ agp = "9.4.1"
 kotlin = "2.4.21"
 googleDevtoolsKsp = "2.3.12"
 composeBom = "2024.09.00"
-coreKtx = "1.18.0"
+coreKtx = "1.19.1"
 activityCompose = "1.10.1"
 navigationCompose = "2.8.9"
 lifecycleRuntimeKtx = "2.8.7"
@@ -15,7 +15,13 @@ roomCompiler = "2.8.5"
 coilCompose = "2.7.0"
 okhttp = "5.5.1"
 nanohttpd = "2.3.1"
-bouncycastle = "1.78.1"
+# Pinned at 1.84, not latest: 1.85+ bcprov/bcpkix are multi-release jars carrying
+# Java 25 bytecode (META-INF/versions/25), which breaks CodeQL autobuild (Temurin 17
+# runner) and AGP's dependency Java-version checker; #130 (1.87 alone) failed both
+# Build/test/lint and Analyze (java-kotlin) on a green base. 1.84 is the last
+# versions/9-only release and still a large security step from 1.78.1. Revisit when
+# the CodeQL workflow moves to a JDK 25 manual build.
+bouncycastle = "1.84"
 zxing = "3.5.4"
 zxingAndroidEmbedded = "4.3.0"
 kotlinxCoroutinesAndroid = "1.11.0"
@@ -26,7 +32,7 @@ espressoCore = "3.7.0"
 core = "1.6.1"
 runner = "1.6.2"
 kotlinxCoroutinesTest = "1.11.0"
-robolectric = "4.16.1"
+robolectric = "4.17"
 conscrypt = "2.10.0"
 biometric = "1.1.0"
 

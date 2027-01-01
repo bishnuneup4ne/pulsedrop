@@ -12,8 +12,8 @@ import androidx.compose.ui.unit.dp
  *
  * Nothing outside this package should name a colour again: every screen, card and control reads a
  * role (`surface`, `textSecondary`, `danger`) so that switching theme is switching this table, not
- * hunting hundreds of literals. The two tables are the v5 Apple/iOS tokens (screenshots/v5/TOKENS.md): system-grey
- * grouped light and true-black dark, with iOS blue/green darkened only where AA requires.
+ * hunting hundreds of literals. The light table is John's Design PRD (docs/DESIGN-PRD.md): navy #162E63, teal
+ * #1AB394, canvas #F5F7F9. Light only; the dark table is retained for tests/stage parity.
  */
 @Immutable
 class LaneColors(
@@ -71,30 +71,29 @@ class LaneColors(
 )
 
 internal val DarkColors = LaneColors(
-    // v5 Apple/iOS dark: true black page, #1C1C1E grouped cards, #2C2C2E tiles.
-    background = Color(0xFF000000),
-    surface = Color(0xFF1C1C1E),
-    surfaceElevated = Color(0xFF2C2C2E),
-    surfaceSunken = Color(0xFF141416),
-    surfaceOverlay = Color(0xFF2C2C2E),
+    // v7 dark: deep green-black page, #132219 cards.
+    background = Color(0xFF08130D),
+    surface = Color(0xFF132219),
+    surfaceElevated = Color(0xFF1A2E22),
+    surfaceSunken = Color(0xFF0E1D15),
+    surfaceOverlay = Color(0xFF1A2E22),
     onOverlay = Color(0xFFFFFFFF),
-    highlight = Color(0xFF2C2C2E),
+    highlight = Color(0xFF1E3A2A),
 
-    textPrimary = Color(0xFFFFFFFF),
-    textSecondary = Color(0xFF98989F),
+    textPrimary = Color(0xFFF4FBF7),
+    textSecondary = Color(0xFF9DB8A9),
     textTertiary = Color(0xFF636366),
     textInverse = Color(0xFF000000),
 
-    borderSubtle = Color(0xFF38383A),
-    borderStrong = Color(0xFF48484A),
+    borderSubtle = Color(0xFF24402F),
+    borderStrong = Color(0xFF33523F),
 
-    // iOS blue. onAccent is a deep navy ink because white on #0A84FF is 3.7:1 and
-    // ThemeTokensTest holds button text to AA.
-    accent = Color(0xFF0A84FF),
-    accentHover = Color(0xFF409CFF),
-    onAccent = Color(0xFF001A33),
-    accentTint = Color(0xFF0A2A4A),
-    onAccentTint = Color(0xFF64B5FF),
+    // Navy primary brightened for dark so it reads on near-black green.
+    accent = Color(0xFF2E5BFF),
+    accentHover = Color(0xFF5B82FF),
+    onAccent = Color(0xFFFFFFFF),
+    accentTint = Color(0xFF16264D),
+    onAccentTint = Color(0xFF8FA9FF),
 
     success = Color(0xFF30D158),
     onSuccess = Color(0xFF052010),
@@ -112,36 +111,36 @@ internal val DarkColors = LaneColors(
     stage = Color(0xFF000000),
     scrim = Color(0x99000000),
     disabled = Color(0xFF48484A),
-    focusRing = Color(0xFF0A84FF),
+    focusRing = Color(0xFF2E5BFF),
     isDark = true
 )
 
 internal val LightColors = LaneColors(
-    // v5 Apple/iOS light: system-grey page, white grouped cards, hairline separators.
-    // textSecondary is darker than iOS secondaryLabel (#8A8A8E is 3.1:1 on the page);
+    // v7 light: near-white mint page, white cards, hairline separators.
+    // textSecondary is darker than the mock's #7A8699 (3.6:1 on the page);
     // body text here is held to AA by ThemeTokensTest, so the grey that passes wins.
-    background = Color(0xFFF2F2F7),
+    background = Color(0xFFF5F7F9),
     surface = Color(0xFFFFFFFF),
     surfaceElevated = Color(0xFFFFFFFF),
-    surfaceSunken = Color(0xFFE3E3E8),
+    surfaceSunken = Color(0xFFF0F2F5),
     surfaceOverlay = Color(0xFFFFFFFF),
     onOverlay = Color(0xFF000000),
-    highlight = Color(0xFFE9E9EB),
+    highlight = Color(0xFFE3F5F1),
 
-    textPrimary = Color(0xFF000000),
-    textSecondary = Color(0xFF6E6E73),
-    textTertiary = Color(0xFF8A8A8E),
+    textPrimary = Color(0xFF111827),
+    textSecondary = Color(0xFF6B7280),
+    textTertiary = Color(0xFF9CA3AF),
     textInverse = Color(0xFFFFFFFF),
 
-    borderSubtle = Color(0xFFE5E5EA),
-    borderStrong = Color(0xFFD1D1D6),
+    borderSubtle = Color(0xFFE5E7EB),
+    borderStrong = Color(0xFFD1D5DB),
 
-    // iOS blue darkened one step: white on #007AFF is 4.0:1, on #0066D6 it clears AA.
-    accent = Color(0xFF0066D6),
-    accentHover = Color(0xFF0057B8),
+    // Navy primary from John's reference.
+    accent = Color(0xFF162E63),
+    accentHover = Color(0xFF10234D),
     onAccent = Color(0xFFFFFFFF),
-    accentTint = Color(0xFFE1EFFF),
-    onAccentTint = Color(0xFF004C9E),
+    accentTint = Color(0xFFE3F5F1),
+    onAccentTint = Color(0xFF0B6B57),
 
     // iOS green #34C759 is a dot colour, not a text/indicator colour (2.2:1 on white);
     // success keeps the darker lane green that clears the indicator floor. The v6 radar
@@ -163,7 +162,7 @@ internal val LightColors = LaneColors(
     stage = Color(0xFF000000),
     scrim = Color(0x99000000),
     disabled = Color(0xFFAEAEB2),
-    focusRing = Color(0xFF0066D6),
+    focusRing = Color(0xFF162E63),
     isDark = false
 )
 

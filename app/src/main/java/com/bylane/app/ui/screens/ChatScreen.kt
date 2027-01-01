@@ -294,7 +294,8 @@ private fun buildThreads(
     // falls back to any browser the server is currently seeing. Without this the phone has
     // nobody to dial and a web call can only ever go one way.
     val webPeer = lanPeers.firstOrNull { it.appKind == "Browser" }
-    out += ChatThread(
+    // No groups at start: the Everyone room only appears once it has messages.
+    if (room.isNotEmpty()) out += ChatThread(
         id = ROOM_ID,
         title = "Everyone",
         hint = if (room.isEmpty()) "Open LAN room \u00b7 say hi" else "Open LAN room",
@@ -493,6 +494,34 @@ private fun InboxView(
                 .padding(horizontal = 20.dp, vertical = 10.dp)
                 .testTag("chat_search")
         )
+
+        // Create-group entry, visible up front (not buried in the + menu).
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            androidx.compose.material3.Button(
+                onClick = { showGroupDialog = true },
+                enabled = pairedDevices.isNotEmpty(),
+                shape = RoundedCornerShape(20.dp),
+                modifier = Modifier.testTag("chat_create_group_btn")
+            ) {
+                Icon(Icons.Default.Groups, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(7.dp))
+                Text("Create group")
+            }
+            if (pairedDevices.isEmpty()) {
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    "Pair a device first",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colorScheme.onSurfaceVariant
+                )
+            }
+        }
 
         val privateCount = threads.count {
             it.id != null && !it.id.startsWith("ip:") && it.id != ROOM_ID

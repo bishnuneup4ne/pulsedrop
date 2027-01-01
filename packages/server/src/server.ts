@@ -381,6 +381,7 @@ export class ByLaneServer {
   }
 
   #sendError(res: http.ServerResponse, err: unknown): void {
+    if (res.destroyed) return; // client went away (e.g. aborted handshake)
     if (res.headersSent) { res.end(); return; }
     if (err instanceof HttpError) {
       this.#sendJson(res, err.status, { error: { code: err.code, message: err.message, retryable: err.status >= 500 } });
@@ -402,11 +403,34 @@ export class ByLaneServer {
     }
     const chunks: Buffer[] = [];
     let total = 0;
-    for await (const chunk of req) {
-      total += (chunk as Buffer).length;
-      if (total > limit) throw new HttpError(413, 'TOO_LARGE', 'Request body too large');
-      chunks.push(chunk as Buffer);
-    }
+    // Event-based read so a client abort rejects promptly instead of leaving
+    // the async iterator (and any handshake slot reservation) hanging.
+    await new Promise<void>((resolve, reject) => {
+      const cleanup = () => {
+        req.off('data', onData); req.off('end', onEnd);
+        req.off('error', onError); req.off('aborted', onAbort); req.off('close', onClose);
+      };
+      const onData = (chunk: Buffer) => {
+        total += chunk.length;
+        if (total > limit) {
+          cleanup(); req.resume();
+          reject(new HttpError(413, 'TOO_LARGE', 'Request body too large'));
+          return;
+        }
+        chunks.push(chunk);
+      };
+      const onEnd = () => { cleanup(); resolve(); };
+      const onError = (err: Error) => { cleanup(); reject(err); };
+      const onAbort = () => { cleanup(); reject(new HttpError(400, 'ABORTED', 'Request aborted')); };
+      const onClose = () => {
+        if (!req.complete) onAbort();
+      };
+      req.on('data', onData);
+      req.on('end', onEnd);
+      req.on('error', onError);
+      req.on('aborted', onAbort);
+      req.on('close', onClose);
+    });
     return Buffer.concat(chunks);
   }
 
@@ -623,6 +647,8 @@ export class ByLaneServer {
     // body-read await let parallel handshakes all pass the cap.
     const needsSlot = !existing;
     if (needsSlot && this.#sessions.size + this.#pendingHandshakes >= this.#opts.maxSessions) {
+      // Drain the unread body so the 429 is not clobbered by a socket reset.
+      req.resume();
       throw new HttpError(429, 'TOO_MANY_SESSIONS', 'Too many sessions; try again shortly');
     }
     if (needsSlot) this.#pendingHandshakes++;

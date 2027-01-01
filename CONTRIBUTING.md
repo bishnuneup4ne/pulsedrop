@@ -1,4 +1,4 @@
-# Contributing to ByLane
+# Contributing to PulseDrop
 
 Thanks for taking the time. This document covers what a good contribution looks like here.
 Everything is non-negotiable only where CI enforces it; the rest is guidance.
@@ -16,14 +16,14 @@ Everything is non-negotiable only where CI enforces it; the rest is guidance.
 ## Getting set up
 
 ```bash
-git clone https://github.com/bylane/bylane.git   # or your fork
+git clone https://github.com/bishnuneup4ne/bylane.git   # or your fork
 cd bylane
 echo "sdk.dir=/path/to/Android/Sdk" > local.properties   # git-ignored
 ./gradlew assembleDebug test
 ```
 
 You need JDK 21+ and an Android SDK providing `compileSdk` 37. The Gradle wrapper fetches
-Gradle 9.6.0 itself. A release build needs no keystore — it comes out unsigned.
+Gradle 9.8.2 itself. A release build needs no keystore — it comes out unsigned.
 
 ## The two commands that must pass
 
@@ -58,7 +58,7 @@ Prove it against a second implementation rather than against yourself:
    `http://127.0.0.1:8080`, or point a browser at the URL the app prints.
 3. Exercise the flow end to end — pair, send a file, start a call, share the screen. Check the
    user-visible result (received file, safety codes matching on both sides, frames arriving),
-   not just a 2xx response. ByLane does not log to logcat, so observe outcomes on screen or
+   not just a 2xx response. PulseDrop does not log to logcat, so observe outcomes on screen or
    through the `/api/*` responses.
 
 Note that two emulators on one host cannot pair with each other: each sits behind its own SLIRP
@@ -67,7 +67,7 @@ NAT, reports the same internal IP, and has no route to the other. Use the host a
 ## Wire compatibility
 
 `appKind` (`"LocalDrop"`), the `LocalDrop-v1` ECDH salt, the `localdrop_e2e_identity` keystore
-alias, the `localdrop_*` preference files, the `bylane-upload-v1` proof version and the
+alias, the `localdrop_*` preference files, the `pulsedrop-upload-v1` proof version and the
 `WebDrop_Received` / `WebDrop_Chat` storage directories identify the protocol and on-device
 storage, not the product name. Renaming any of them strands existing installs, so PRs that
 "clean up" those strings are rejected on principle. If a protocol bump is genuinely needed, ship

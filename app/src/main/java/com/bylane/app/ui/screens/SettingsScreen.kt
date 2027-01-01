@@ -123,6 +123,48 @@ fun SettingsSheet(
             .padding(bottom = LaneSpacing.xl.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
+        // ── Profile ─────────────────────────────────────────────────────────
+        val profileContext = androidx.compose.ui.platform.LocalContext.current
+        val avatarPicker = androidx.activity.compose.rememberLauncherForActivityResult(
+            contract = androidx.activity.result.contract.ActivityResultContracts.OpenDocument()
+        ) { uri ->
+            if (uri != null) com.bylane.app.ui.components.ProfileStore.save(profileContext, uri)
+        }
+        LaneRowLabel("Profile")
+        LaneRowGroup {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 12.dp)
+            ) {
+                com.bylane.app.ui.components.ProfileAvatar(
+                    name = serverState.deviceName,
+                    size = 52.dp,
+                    onClick = { avatarPicker.launch(arrayOf("image/*")) }
+                )
+                Spacer(Modifier.padding(horizontal = 6.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        serverState.deviceName,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = c.textPrimary
+                    )
+                    Text(
+                        "Profile picture shown in the header and nearby",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = c.textSecondary
+                    )
+                }
+                LaneButton(
+                    label = "Change photo",
+                    tone = LaneButtonTone.Quiet,
+                    onClick = { avatarPicker.launch(arrayOf("image/*")) },
+                    modifier = Modifier.testTag("settings_change_photo")
+                )
+            }
+        }
+
         // ── Files ───────────────────────────────────────────────────────────
         LaneRowLabel("Files")
         LaneRowGroup {
@@ -285,24 +327,11 @@ fun SettingsSheet(
             appearancePrefs.getString("mode", "system") ?: "system"
         }
         val accentName = androidx.compose.runtime.remember(appearanceTick) {
-            appearancePrefs.getString("accent", "Lane green") ?: "Lane green"
+            appearancePrefs.getString("accent", "ByLane blue") ?: "ByLane blue"
         }
         var protocolNote by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
         LaneRowLabel("Appearance")
         LaneRowGroup {
-            LaneRow(
-                title = "Theme",
-                icon = Icons.Default.DarkMode,
-                subtitle = when (themeMode) {
-                    "dark" -> "Dark"; "light" -> "Light"; else -> "Follow system"
-                },
-                onClick = {
-                    val next = when (themeMode) { "system" -> "light"; "light" -> "dark"; else -> "system" }
-                    appearancePrefs.edit().putString("mode", next).apply(); appearanceTick++
-                },
-                modifier = Modifier.testTag("settings_theme_mode")
-            )
-            LaneRowDivider(insetStart = 52)
             LaneRow(
                 title = "Accent colour",
                 icon = Icons.Default.Palette,

@@ -64,7 +64,7 @@ import com.bylane.app.ui.theme.LocalLaneColors
 import kotlinx.coroutines.delay
 
 /**
- * v6 radar hero (screenshots/v6/TOKENS.md, John's reference): concentric green rings,
+ * v7 radar hero (screenshots/v7/TOKENS.md, John's refined reference): dashed mint rings,
  * "Share My Lane" + QR at the centre, nearby devices as badges at the circle corners,
  * address + PIN under the code. Everything shown is real state — no badge without a
  * peer, no QR without a running server, PIN only when a PIN is actually required.
@@ -80,21 +80,21 @@ private class RadarPalette(
 )
 
 private fun radarPalette(dark: Boolean) = if (dark) RadarPalette(
-    rings = listOf(Color(0xFF10291B), Color(0xFF153A25), Color(0xFF1C4F31), Color(0xFF256B42)),
-    ringStroke = Color(0xFF2E7D4F),
-    navy = Color(0xFFFFFFFF),
-    onNavy = Color(0xFF0B1F3A),
+    rings = listOf(Color(0xFF0E2417), Color(0xFF143322), Color(0xFF1B4A30), Color(0xFF1B4A30)),
+    ringStroke = Color(0xFF2E7D57),
+    navy = Color(0xFF2E5BFF),
+    onNavy = Color(0xFFFFFFFF),
     address = Color(0xFFD7F5E2),
     subtitle = Color(0xFFA9D9BC),
-    dot = Color(0xFF30D158)
+    dot = Color(0xFF22C55E)
 ) else RadarPalette(
-    rings = listOf(Color(0xFFE1F6E9), Color(0xFFC6F0D6), Color(0xFFA3E8BC), Color(0xFF7FE3AE)),
-    ringStroke = Color(0xFF5CC98A),
-    navy = Color(0xFF0B1F3A),
+    rings = listOf(Color(0xFFE3F5F1), Color(0xFFE3F5F1), Color(0xFFE3F5F1), Color(0xFFE3F5F1)),
+    ringStroke = Color(0xFFB8DED6),
+    navy = Color(0xFF162E63),
     onNavy = Color(0xFFFFFFFF),
     address = Color(0xFF0E3B22),
     subtitle = Color(0xFF2E6B47),
-    dot = Color(0xFF34C759)
+    dot = Color(0xFF22C55E)
 )
 
 /** Navy primary used by the v6 action pills and Accept buttons. */
@@ -162,15 +162,23 @@ fun RadarHero(
             Canvas(Modifier.fillMaxSize()) {
                 val scale = size.width / 390f
                 val centre = Offset(size.width / 2f, 202.dp.toPx())
-                listOf(186f, 156f, 126f, 96f).forEachIndexed { i, r ->
+                listOf(160f, 120f, 80f).forEachIndexed { i, r ->
                     drawCircle(color = p.rings[i], radius = r * scale, center = centre)
                 }
-                drawCircle(
-                    color = p.ringStroke.copy(alpha = 0.35f),
-                    radius = 186f * scale,
-                    center = centre,
-                    style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.dp.toPx())
+                // Outer two rings are dashed in the reference (4 on, 5 off).
+                val dash = androidx.compose.ui.graphics.PathEffect.dashPathEffect(
+                    floatArrayOf(4.dp.toPx(), 5.dp.toPx())
                 )
+                listOf(160f, 120f, 80f).forEach { r ->
+                    drawCircle(
+                        color = p.ringStroke,
+                        radius = r * scale,
+                        center = centre,
+                        style = androidx.compose.ui.graphics.drawscope.Stroke(
+                            width = 1.5.dp.toPx(), pathEffect = dash
+                        )
+                    )
+                }
             }
 
             // Nearby badges at the circle corners (real peers only, max four).
@@ -194,84 +202,107 @@ fun RadarHero(
                 )
             }
 
-            // Centre: title, QR, address.
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
+            // Centre: frosted card with title, QR, address + PIN pill (v7).
+            Surface(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
-                    .padding(top = 62.dp)
+                    .padding(top = 78.dp)
+                    .width(210.dp)
+                    .clip(RoundedCornerShape(20.dp)),
+                color = c.surface,
+                shadowElevation = 12.dp
             ) {
-                Text(
-                    "Share My Lane",
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = c.textPrimary
-                )
-                Spacer(Modifier.height(10.dp))
-                Surface(
-                    modifier = Modifier
-                        .size(128.dp)
-                        .clip(RoundedCornerShape(18.dp))
-                        .clickable(enabled = running) { showQrDialog = true }
-                        .testTag("open_qr_btn"),
-                    color = Color.White,
-                    shadowElevation = 2.dp
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 16.dp)
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        if (running && qrBitmap != null) {
-                            Image(
-                                bitmap = qrBitmap.asImageBitmap(),
-                                contentDescription = "QR code for $url",
-                                modifier = Modifier.size(112.dp)
-                            )
-                        } else {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Icon(
-                                    Icons.Default.QrCode2,
-                                    contentDescription = null,
-                                    tint = Color(0xFFAEAEB2),
-                                    modifier = Modifier.size(44.dp)
+                    Text(
+                        "Share My Lane",
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = c.textPrimary
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    Surface(
+                        modifier = Modifier
+                            .size(130.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .clickable(enabled = running) { showQrDialog = true }
+                            .testTag("open_qr_btn"),
+                        color = Color.White
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            if (running && qrBitmap != null) {
+                                Image(
+                                    bitmap = qrBitmap.asImageBitmap(),
+                                    contentDescription = "QR code for $url",
+                                    modifier = Modifier.size(118.dp)
                                 )
+                            } else {
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Icon(
+                                        Icons.Default.QrCode2,
+                                        contentDescription = null,
+                                        tint = Color(0xFFAEAEB2),
+                                        modifier = Modifier.size(40.dp)
+                                    )
+                                    Text(
+                                        if (running) "Generating…" else "Server stopped",
+                                        fontSize = 11.sp,
+                                        color = Color(0xFF6E6E73)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            Modifier
+                                .size(7.dp)
+                                .clip(CircleShape)
+                                .background(if (running) p.dot else c.textTertiary)
+                        )
+                        Spacer(Modifier.width(5.dp))
+                        Text(
+                            text = "${serverState.ipAddress}:${serverState.port}",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = p.address,
+                            maxLines = 1,
+                            modifier = Modifier
+                                .clickable(enabled = running) { copyUrl() }
+                                .then(if (running) Modifier.testTag("copy_url_btn") else Modifier)
+                        )
+                        if (serverState.isPinRequired) {
+                            Spacer(Modifier.width(6.dp))
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .border(1.dp, c.borderStrong, RoundedCornerShape(10.dp))
+                                    .padding(horizontal = 7.dp, vertical = 2.dp)
+                            ) {
                                 Text(
-                                    if (running) "Generating…" else "Server stopped",
+                                    "PIN ${serverState.pin}",
                                     fontSize = 11.sp,
-                                    color = Color(0xFF6E6E73)
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = p.address,
+                                    maxLines = 1
                                 )
                             }
                         }
                     }
-                }
-                Spacer(Modifier.height(12.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        Modifier
-                            .size(8.dp)
-                            .clip(CircleShape)
-                            .background(if (running) p.dot else c.textTertiary)
-                    )
-                    Spacer(Modifier.width(6.dp))
                     Text(
-                        text = buildString {
-                            append("${serverState.ipAddress}:${serverState.port}")
-                            if (serverState.isPinRequired) append("   PIN ${serverState.pin}")
+                        text = when {
+                            running -> "Scan to connect"
+                            relayHostName != null -> "Chatting through $relayHostName"
+                            else -> "Start the server to share your lane"
                         },
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = p.address,
-                        modifier = Modifier
-                            .clickable(enabled = running) { copyUrl() }
-                            .then(if (running) Modifier.testTag("copy_url_btn") else Modifier)
+                        fontSize = 12.sp,
+                        color = p.subtitle,
+                        maxLines = 1
                     )
                 }
-                Text(
-                    text = when {
-                        running -> "Scan to connect instantly"
-                        relayHostName != null -> "Chatting through $relayHostName"
-                        else -> "Start the server to share your lane"
-                    },
-                    fontSize = 12.sp,
-                    color = p.subtitle
-                )
             }
 
             // Honest status line, top centre above the rings' inner circle.
@@ -455,10 +486,9 @@ private fun NearbyBadge(
         Box {
             Box(
                 modifier = Modifier
-                    .size(64.dp)
+                    .size(48.dp)
                     .clip(CircleShape)
-                    .background(c.surface)
-                    .border(1.5.dp, palette.ringStroke, CircleShape),
+                    .background(c.surface),
                 contentAlignment = Alignment.Center
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -481,7 +511,7 @@ private fun NearbyBadge(
                         Icons.Default.PhoneAndroid,
                         contentDescription = null,
                         tint = c.textSecondary,
-                        modifier = Modifier.size(19.dp)
+                        modifier = Modifier.size(14.dp)
                     )
                 }
             }

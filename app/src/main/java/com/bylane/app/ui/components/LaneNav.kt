@@ -17,16 +17,17 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Chat
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.automirrored.filled.Send
-import androidx.compose.material.icons.filled.FolderOpen
+import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.filled.HelpOutline
-import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.ChatBubble
+import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.Radar
-import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
@@ -51,11 +52,11 @@ enum class LaneSection(
     val icon: ImageVector,
     val tag: String
 ) {
-    HOME("Home", Icons.Filled.Home, "section_home"),
-    FILES("Files", Icons.Filled.FolderOpen, "section_files"),
-    MESSAGES("Messages", Icons.AutoMirrored.Filled.Chat, "section_messages"),
+    HOME("Home", Icons.Rounded.Home, "section_home"),
+    FILES("Files", Icons.Rounded.Folder, "section_files"),
+    MESSAGES("Messages", Icons.Rounded.ChatBubble, "section_messages"),
     TRANSFERS("Activity", Icons.Filled.SwapHoriz, "section_transfers"),
-    SETTINGS("Settings", Icons.Filled.Settings, "section_settings"),
+    SETTINGS("Settings", Icons.Rounded.Settings, "section_settings"),
     DEVICES("Devices", Icons.Filled.Radar, "section_devices"),
     SEND_FILES("Send files", Icons.AutoMirrored.Filled.Send, "section_send"),
     RECEIVE_FILES("Receive files", Icons.Filled.Download, "section_receive"),
@@ -80,8 +81,8 @@ enum class LaneSection(
 }
 
 /**
- * v5 Apple/iOS tab bar: translucent surface, hairline top edge, selected tab in iOS blue,
- * unselected grey, and the centre Scan as a raised filled-blue circle (an action, not a
+ * v7 floating pill nav: white pill with soft shadow, active tab in a light highlight
+ * pill with navy icon+label, centre Scan as a raised navy circle (an action, not a
  * destination). Badge only ever carries a real count.
  */
 @Composable
@@ -94,26 +95,21 @@ fun LaneBottomBar(
     modifier: Modifier = Modifier
 ) {
     val c = LocalLaneColors.current
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .background(c.surface.copy(alpha = 0.92f))
+    androidx.compose.material3.Surface(
+        modifier = modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(32.dp),
+        color = c.surface,
+        contentColor = c.textPrimary,
+        shadowElevation = 10.dp
     ) {
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .height(1.dp)
-                .background(c.borderSubtle)
-        )
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(top = 6.dp, bottom = 10.dp),
+                .padding(horizontal = 6.dp, vertical = 8.dp),
             verticalAlignment = Alignment.Top
         ) {
             LaneSection.bottomTabs.forEachIndexed { index, tab ->
                 if (index == 2) {
-                    // Centre Scan: opens the QR scanner, never a selected state.
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         modifier = Modifier
@@ -123,26 +119,26 @@ fun LaneBottomBar(
                     ) {
                         Box(
                             modifier = Modifier
-                                .offset(y = (-14).dp)
-                                .size(56.dp)
+                                .offset(y = (-16).dp)
+                                .size(52.dp)
                                 .clip(CircleShape)
                                 .background(c.accent),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
-                                androidx.compose.material.icons.Icons.Filled.QrCodeScanner,
+                                androidx.compose.material.icons.Icons.Rounded.QrCodeScanner,
                                 contentDescription = "Scan QR code",
                                 tint = c.onAccent,
-                                modifier = Modifier.size(26.dp)
+                                modifier = Modifier.size(24.dp)
                             )
                         }
                         Text(
                             "Scan",
-                            fontSize = 10.sp,
+                            fontSize = 11.sp,
                             fontWeight = FontWeight.Medium,
                             color = c.textSecondary,
                             maxLines = 1,
-                            modifier = Modifier.offset(y = (-10).dp)
+                            modifier = Modifier.offset(y = (-12).dp)
                         )
                     }
                 }
@@ -152,8 +148,10 @@ fun LaneBottomBar(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     modifier = Modifier
                         .weight(1f)
+                        .clip(androidx.compose.foundation.shape.RoundedCornerShape(25.dp))
+                        .background(if (isSelected) c.highlight else Color.Transparent)
                         .clickable { onSelect(tab) }
-                        .padding(top = 2.dp)
+                        .padding(vertical = 6.dp)
                         .testTag("tab_${tab.name.lowercase()}")
                 ) {
                     LaneBadgeBox(
@@ -165,7 +163,7 @@ fun LaneBottomBar(
                     Spacer(Modifier.height(2.dp))
                     Text(
                         tab.title,
-                        fontSize = 10.sp,
+                        fontSize = 11.sp,
                         fontWeight = FontWeight.Medium,
                         color = tint,
                         maxLines = 1
