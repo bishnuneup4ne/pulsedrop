@@ -4,11 +4,13 @@ import android.content.ContentValues
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import androidx.test.core.app.ApplicationProvider
+import com.pulsedrop.app.model.ClipMessage
 import java.io.File
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -206,6 +208,42 @@ class ChatStoreTest {
         dao.markReadOnPeer(mine, at = 3L)
         assertEquals(3L, dao.findById("m1")?.readAt)
         assertEquals(emptyList<String>(), dao.unreadSentIds("pair:aya", 3L, "me"))
+    }
+
+    @Test
+    fun aRecordedMessageKeepsItsAuthorForEditsAndReceipts() = runBlocking {
+        val store = ChatStore(open().chatMessageDao())
+        store.record(
+            ClipMessage(
+                id = "m1", text = "meeting at nine", sender = "Me",
+                threadId = "pair:aya", timestamp = 1L, senderDeviceId = "me"
+            ),
+            displayName = "Aya", countsAsUnread = false
+        )
+
+        assertEquals("me", store.find("m1")?.senderDeviceId)
+        assertFalse(store.editIfMine("m1", "hijacked", at = 2L, byDeviceId = "aya"))
+        assertTrue(store.editIfMine("m1", "meeting at ten", at = 2L, byDeviceId = "me"))
+        assertEquals(1, store.acknowledgeRead("pair:aya", through = 3L, myDeviceId = "me", at = 4L))
+        assertEquals(4L, store.find("m1")?.readAt)
+    }
+
+    @Test
+    fun aRowWithNoRecordedAuthorRefusesEditsAndReceipts() = runBlocking {
+        // Rows written before authorship was recorded, and browser messages, carry blank.
+        // Blank is "unknown", not a wildcard: neither signal may claim such a row.
+        val store = ChatStore(open().chatMessageDao())
+        store.record(
+            ClipMessage(
+                id = "m1", text = "from a browser", sender = "Browser",
+                threadId = null, timestamp = 1L
+            ),
+            displayName = "Everyone", countsAsUnread = true
+        )
+
+        assertFalse(store.editIfMine("m1", "rewritten", at = 2L, byDeviceId = "me"))
+        assertEquals(0, store.acknowledgeRead(null, through = 3L, myDeviceId = "me", at = 4L))
+        assertNull(store.find("m1")?.readAt)
     }
 
     private fun message(

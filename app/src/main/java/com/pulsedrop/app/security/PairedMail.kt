@@ -109,6 +109,10 @@ class PairedMail(
                         ?: UUID.randomUUID().toString(),
                     text = text,
                     sender = sender,
+                    // The authenticated author inside the ciphertext. A group message is
+                    // relayed through each member's pairwise key, so the pairing partner
+                    // is not the author; this is the only value that names who wrote it.
+                    senderDeviceId = payload.optString("from"),
                     clientIp = sourceIp,
                     timestamp = payload.optLong("ts", System.currentTimeMillis()),
                     encrypted = true,

@@ -155,7 +155,13 @@ data class ClipMessage(
     /** When this message's text was rewritten, or null if it never was. */
     val editedAt: Long? = null,
     /** When the peer read this, for a message this device sent. Null until it says so. */
-    val readAt: Long? = null
+    val readAt: Long? = null,
+    /**
+     * Stable identity of the device that wrote this, blank for a browser with no pairing and
+     * for rows written before authorship was recorded. Edit and read-receipt signals
+     * authorise against it, so blank must match nothing rather than act as a wildcard.
+     */
+    val senderDeviceId: String = ""
 )
 
 /** A named cluster of paired devices that share one end-to-end encrypted room. */
