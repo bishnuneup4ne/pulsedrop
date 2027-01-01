@@ -173,11 +173,12 @@ configurations.configureEach {
 // and on 25 its reflective/native access hits the newer JDK's restrictions
 // (IllegalAccessException across the Robolectric suite). CI already installs Temurin 21,
 // and the foojay resolver in settings.gradle.kts can provision it anywhere else.
+val javaToolchains = extensions.getByType(JavaToolchainService::class.java)
 tasks.withType<Test> {
   maxHeapSize = "2g"
   setForkEvery(1L)
   javaLauncher.set(
-    extensions.getByType(JavaToolchainService::class.java).launcherFor {
+    javaToolchains.launcherFor {
       languageVersion.set(JavaLanguageVersion.of(21))
     }
   )
