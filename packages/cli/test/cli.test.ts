@@ -140,6 +140,14 @@ test('normalizeBase validates scheme, path and credentials', () => {
   assert.throws(() => normalizeBase('http://x:1/?q=1'), /query/);
 });
 
+test('normalizeBase trims many trailing slashes in linear time', () => {
+  const adversarial = `http://x:1${'/'.repeat(600_000)}a`;
+  const started = Date.now();
+  assert.throws(() => normalizeBase(adversarial), /path/);
+  assert.ok(Date.now() - started < 1000, 'trailing-slash trim must not backtrack');
+  assert.equal(normalizeBase(`http://x:1${'/'.repeat(600_000)}`), 'http://x:1');
+});
+
 test('send validates files before pairing; download validates shareId/dest', async () => {
   const { io, out } = collectIo({ BYLANE_PIN: '123456' });
   assert.equal(await runCli(['send', '127.0.0.1:1', '--yes', '/nonexistent/nope.bin'], io), 1);

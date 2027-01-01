@@ -7,7 +7,6 @@ import android.graphics.Bitmap
 import android.net.ConnectivityManager
 import android.net.NetworkInfo
 import android.os.Build
-import android.provider.Settings
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -164,7 +163,7 @@ fun HotspotGuideScreen(
                         onClick = {
                             try {
                                 context.startActivity(
-                                    Intent(Settings.ACTION_WIRELESS_SETTINGS)
+                                    Intent(android.provider.Settings.ACTION_WIRELESS_SETTINGS)
                                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                                 )
                             } catch (e: Exception) {
@@ -655,7 +654,7 @@ internal object HotspotState {
                 }
             }
             try {
-                Settings.Global.getInt(context.contentResolver, "tether_on", 0) == 1
+                android.provider.Settings.Global.getInt(context.contentResolver, "tether_on", 0) == 1
             } catch (e: Exception) {
                 false
             }

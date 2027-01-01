@@ -136,7 +136,11 @@ const flag = (args: ParsedArgs, name: string): string | undefined =>
 const hasFlag = (args: ParsedArgs, name: string): boolean => args.flags.has(name);
 
 export function normalizeBase(target: string): string {
-  const trimmed = target.replace(/\/+$/, '');
+  // Linear trailing-slash trim: a /\/+$/ regex backtracks polynomially on
+  // adversarial input with many '/' (CodeQL js/polynomial-redos).
+  let end = target.length;
+  while (end > 0 && target[end - 1] === '/') end--;
+  const trimmed = target.slice(0, end);
   const withScheme = /^https?:\/\//i.test(trimmed) ? trimmed : `http://${trimmed}`;
   let url: URL;
   try { url = new URL(withScheme); }
