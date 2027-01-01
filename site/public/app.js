@@ -133,7 +133,7 @@
       (mode === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
     document.documentElement.setAttribute("data-theme", dark ? "dark" : "light");
     var tc = document.getElementById("themeColor");
-    if (tc) tc.setAttribute("content", dark ? "#0B0B0C" : "#FFFFFF");
+    if (tc) tc.setAttribute("content", dark ? "#08130D" : "#F5F7F9");
     labelEl.textContent = mode === "system" ? "System" : mode === "dark" ? "Dark" : "Light";
   }
 

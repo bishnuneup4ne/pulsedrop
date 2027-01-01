@@ -123,6 +123,7 @@ class HomeScreenTest {
         show(serverState = UiServerState(deviceName = "Test Phone", isRunning = true))
         compose.onNodeWithText("Running · port 8080", substring = true).assertIsDisplayed()
         compose.onNodeWithTag("copy_url_btn").assertIsDisplayed()
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("http://127.0.0.1:8080", substring = true))
         compose.onNodeWithText("http://127.0.0.1:8080").assertIsDisplayed()
     }
 
@@ -135,6 +136,7 @@ class HomeScreenTest {
                 PairedDevice(pid = "p2", name = "Tablet", pubB64 = "b", originIp = "10.0.0.3", originPort = 8080, verified = false)
             )
         )
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("3 nearby", substring = true))
         compose.onNodeWithText("3 nearby • 2 paired").assertExists()
         compose.onNodeWithText("Not verified").assertExists()
     }
@@ -148,6 +150,7 @@ class HomeScreenTest {
             ),
             accepted = accepted
         )
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("notes.txt", substring = true))
         compose.onNodeWithText("notes.txt · 2.0 KB").assertExists()
         compose.onNodeWithText("Accept").performClick()
         assertEquals(listOf("up1"), accepted)
@@ -156,6 +159,7 @@ class HomeScreenTest {
     @Test
     fun pairRequestOnlyBannersWhenItExists() {
         show(incomingPairCount = 2)
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("devices want to pair", substring = true))
         compose.onNodeWithText("devices want to pair", substring = true).assertExists()
     }
 
@@ -163,6 +167,7 @@ class HomeScreenTest {
     fun failedTransferPointsAtHistory() {
         val nav = Navigator()
         show(nav = nav, activeTransfers = listOf(transfer("t1", TransferStatus.FAILED)))
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("1 transfer failed", substring = true))
         compose.onNodeWithText("1 transfer failed", substring = true).assertExists()
         compose.onNodeWithText("History").performClick()
         assertEquals(listOf(LaneSection.TRANSFERS), nav.visited)
@@ -184,6 +189,7 @@ class HomeScreenTest {
     fun sectionLinksNavigateToRealScreens() {
         val nav = Navigator()
         show(nav = nav)
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasTestTag("home_manage_devices_btn"))
         compose.onNodeWithTag("home_manage_devices_btn").performClick()
         compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasTestTag("home_all_transfers_btn"))
         compose.onNodeWithTag("home_all_transfers_btn").performClick()
@@ -218,6 +224,7 @@ class HomeScreenTest {
         show(activeTransfers = listOf(transfer("t9", TransferStatus.IN_PROGRESS)))
         compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("t9.bin"))
         compose.onNodeWithText("Nothing in transit", substring = true).assertDoesNotExist()
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("In transit • 1", substring = true))
         compose.onAllNodesWithText("In transit • 1", substring = true).onFirst().assertExists()
     }
 }
