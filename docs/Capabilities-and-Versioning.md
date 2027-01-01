@@ -1,6 +1,6 @@
 # Capabilities and Versioning
 
-PulseDrop runs in mixed-version rooms: a 2.0 phone, a 1.6 phone and a browser tab in the same
+ByLane runs in mixed-version rooms: a 2.0 phone, a 1.6 phone and a browser tab in the same
 call. The rule that makes that survivable is that **a capability is a promise about hardware,
 not about which build is installed** — and that a sender only uses a capability when both ends
 have it.
@@ -72,7 +72,7 @@ Versions are read as `major.minor.…`. **An unknown version is treated as the o
 never as "new enough" — a peer that never reported a version gets no capability-based lane and
 is named as such in the UI ("it has not reported a version").
 
-A peer is recognised as a pair-capable PulseDrop phone rather than a plain web page when its
+A peer is recognised as a pair-capable ByLane phone rather than a plain web page when its
 version string starts with `"2"`. That single check is load-bearing for discovery, which is why
 the version in `/api/info` and the version in the build must never disagree — in 1.7 they did,
 and the consequence was that no install could negotiate KDF v2. Both now read
@@ -88,7 +88,7 @@ and the consequence was that no install could negotiate KDF v2. Both now read
 | Encoded screen share (type 11) | `screen-h264` on both ends | capability |
 
 When a feature is beyond a peer, the app names the peer and the version rather than failing
-silently: *"Retractions needs PulseDrop 1.6 or newer on <name> — it is running 1.4"*.
+silently: *"Retractions needs ByLane 1.6 or newer on <name> — it is running 1.4"*.
 
 ## The rules that keep mixed versions working
 

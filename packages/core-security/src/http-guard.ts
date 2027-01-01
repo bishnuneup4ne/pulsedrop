@@ -9,32 +9,57 @@ export interface HttpGuardConfig {
   strictHttps: boolean;
 }
 
+function isLanIpv4(ip: string): boolean {
+  const [a, b] = ip.split('.').map(Number) as [number, number];
+  if (a === 127 || a === 10) return true;
+  if (a === 192 && b === 168) return true;
+  if (a === 172 && b >= 16 && b <= 31) return true;
+  if (a === 169 && b === 254) return true;
+  return false;
+}
+
+/** Expand an IPv6 literal to 8 hextets, or undefined if malformed. */
+function ipv6Hextets(ip: string): number[] | undefined {
+  const zone = ip.indexOf('%');
+  const bare = zone === -1 ? ip : ip.slice(0, zone);
+  if (!net.isIPv6(bare)) return undefined;
+  const norm = bare.toLowerCase();
+  // Embedded IPv4 tail (::ffff:192.168.1.1) -> two hextets.
+  let body = norm;
+  const lastColon = norm.lastIndexOf(':');
+  const tail = norm.slice(lastColon + 1);
+  if (net.isIPv4(tail)) {
+    const [a, b, c, d] = tail.split('.').map(Number) as [number, number, number, number];
+    body = `${norm.slice(0, lastColon + 1)}${((a << 8) | b).toString(16)}:${((c << 8) | d).toString(16)}`;
+  }
+  const [left, right] = body.split('::');
+  const leftParts = left ? left.split(':') : [];
+  const rightParts = right ? right.split(':') : [];
+  if (right === undefined && leftParts.length !== 8) return undefined;
+  const missing = 8 - leftParts.length - rightParts.length;
+  if (missing < 0) return undefined;
+  const parts = [...leftParts, ...Array(missing).fill('0'), ...rightParts];
+  if (parts.length !== 8) return undefined;
+  const hextets = parts.map((p) => parseInt(p, 16));
+  return hextets.every((h) => Number.isInteger(h) && h >= 0 && h <= 0xffff)
+    ? hextets : undefined;
+}
+
 export function isLanIp(ipRaw: string): boolean {
-  let ip = ipRaw.startsWith('::ffff:') ? ipRaw.slice(7) : ipRaw;
-  // Dual-stack peers may arrive as ::ffff:c0a8:0101 (hex form).
-  const hexMapped = /^([0-9a-f]{1,4}):([0-9a-f]{1,4})$/i.exec(ip);
-  if (ipRaw.startsWith('::ffff:') && hexMapped) {
-    const hi = parseInt(hexMapped[1], 16), lo = parseInt(hexMapped[2], 16);
-    ip = `${hi >> 8}.${hi & 0xff}.${lo >> 8}.${lo & 0xff}`;
+  if (net.isIPv4(ipRaw)) return isLanIpv4(ipRaw);
+  const h = ipv6Hextets(ipRaw);
+  if (!h) return false;
+  // Loopback in any spelling (::1, 0:0:0:0:0:0:0:1, ...).
+  if (h.every((v, i) => v === (i === 7 ? 1 : 0))) return true;
+  // IPv4-mapped ::ffff:a.b.c.d (incl. hex form ::ffff:c0a8:0101).
+  if (h.slice(0, 5).every((v) => v === 0) && h[5] === 0xffff) {
+    return isLanIpv4(`${(h[6] as number) >> 8}.${(h[6] as number) & 0xff}.${(h[7] as number) >> 8}.${(h[7] as number) & 0xff}`);
   }
-  if (net.isIPv4(ip)) {
-    const [a, b] = ip.split('.').map(Number) as [number, number];
-    if (a === 127 || a === 10) return true;
-    if (a === 192 && b === 168) return true;
-    if (a === 172 && b >= 16 && b <= 31) return true;
-    if (a === 169 && b === 254) return true;
-    return false;
-  }
-  if (net.isIPv6(ip)) {
-    const norm = ip.toLowerCase();
-    if (norm === '::1') return true;
-    // Link-local fe80::/10 and unique-local fc00::/7, checked on the first
-    // hextet numerically (a startsWith('fc') string check over-matches).
-    const first = parseInt(norm.split(':')[0] || '0', 16);
-    if ((first & 0xffc0) === 0xfe80) return true;
-    if ((first & 0xfe00) === 0xfc00) return true;
-    return false;
-  }
+  const first = h[0] as number;
+  // Link-local fe80::/10 and unique-local fc00::/7, checked numerically
+  // (a startsWith('fc') string check over-matches).
+  if ((first & 0xffc0) === 0xfe80) return true;
+  if ((first & 0xfe00) === 0xfc00) return true;
   return false;
 }
 

@@ -50,8 +50,14 @@ export interface XWingKeyPair { skSeed: Uint8Array; pk: Uint8Array }
 
 export function generateXWingKeyPair(): XWingKeyPair {
   const skSeed = crypto.getRandomValues(new Uint8Array(32));
-  const { mlPublic, xPublic } = expandSeed(skSeed);
-  return { skSeed, pk: concat(mlPublic, xPublic) };
+  const expanded = expandSeed(skSeed);
+  try {
+    return { skSeed, pk: concat(expanded.mlPublic, expanded.xPublic) };
+  } finally {
+    // Only the seed is retained; expanded secrets must not linger.
+    expanded.mlSecret.fill(0);
+    expanded.xSecret.fill(0);
+  }
 }
 
 function combine(ssM: Uint8Array, ssX: Uint8Array, ctX: Uint8Array, pkX: Uint8Array): Uint8Array {
@@ -86,6 +92,8 @@ export interface SessionKeys {
 }
 
 export function deriveSessionKeys(sharedSecret: Uint8Array, transcriptHash: Uint8Array): SessionKeys {
+  if (sharedSecret.length !== 32) throw new RangeError('sharedSecret must be 32 bytes');
+  if (transcriptHash.length !== 32) throw new RangeError('transcriptHash must be 32 bytes');
   const expand = (label: string, len = 32) =>
     hkdf(sha256, sharedSecret, transcriptHash, new TextEncoder().encode(label), len);
   const sas = expand('bylane-v2-sas', 8);
@@ -137,6 +145,37 @@ export interface ChunkHeader {
   fileIndex?: number;
 }
 
+export const MAX_EPOCH = 0xff_ffff;
+const KNOWN_FLAGS = 0x01 | 0x02 | 0x04;
+
+/**
+ * Mirror core-security's checkHeader. Without it, out-of-range fields
+ * silently truncated into the AAD/nonce/key-info bytes: epoch 2^24
+ * aliased epoch 0 and fileIndex 256 aliased file 0, producing identical
+ * frames — AES-GCM nonce reuse under the same key (reproduced).
+ */
+function checkHeader(h: ChunkHeader): void {
+  if (h.suiteId !== 1 && h.suiteId !== 2) throw new RangeError('suiteId must be 1 or 2');
+  if (h.direction !== 'C2S' && h.direction !== 'S2C') throw new RangeError('invalid direction');
+  if (!h.transferId || h.transferId.length !== 16) throw new RangeError('transferId must be 16 bytes');
+  if (!Number.isInteger(h.epoch) || h.epoch < 0 || h.epoch > MAX_EPOCH) {
+    throw new RangeError(`epoch must be 0..${MAX_EPOCH}`);
+  }
+  if (typeof h.totalChunks !== 'bigint' || h.totalChunks < 1n || h.totalChunks > 0xffff_ffffn) {
+    throw new RangeError('totalChunks out of range');
+  }
+  if (typeof h.chunkIndex !== 'bigint' || h.chunkIndex < 0n || h.chunkIndex >= h.totalChunks) {
+    throw new RangeError('chunkIndex must be < totalChunks');
+  }
+  if (!Number.isInteger(h.flags) || h.flags < 0 || (h.flags & ~KNOWN_FLAGS) !== 0) {
+    throw new RangeError('unknown flag bits set');
+  }
+  const fileIndex = h.fileIndex ?? 0;
+  if (!Number.isInteger(fileIndex) || fileIndex < 0 || fileIndex > 0xff) {
+    throw new RangeError('fileIndex must be 0..255');
+  }
+}
+
 function buildNonce(h: ChunkHeader): Uint8Array {
   const nonce = new Uint8Array(12);
   nonce[0] = h.direction === 'C2S' ? 0x43 : 0x53;
@@ -178,6 +217,8 @@ function aead(suiteId: 1 | 2, key: Uint8Array, nonce: Uint8Array, aad: Uint8Arra
 }
 
 export function encryptChunk(sessionKey: Uint8Array, h: ChunkHeader, plaintext: Uint8Array): Uint8Array {
+  checkHeader(h);
+  if (sessionKey.length !== 32) throw new RangeError('session key must be 32 bytes');
   const key = transferKey(sessionKey, h);
   try {
     const nonce = buildNonce(h);
@@ -188,6 +229,8 @@ export function encryptChunk(sessionKey: Uint8Array, h: ChunkHeader, plaintext: 
 }
 
 export function decryptChunk(sessionKey: Uint8Array, h: ChunkHeader, frame: Uint8Array): Uint8Array {
+  checkHeader(h);
+  if (sessionKey.length !== 32) throw new RangeError('session key must be 32 bytes');
   const aad = buildAad(h);
   const nonce = buildNonce(h);
   if (frame.length < 44 + 12 + 16) throw new Error('Truncated AEAD frame');

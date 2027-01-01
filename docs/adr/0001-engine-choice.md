@@ -7,11 +7,11 @@
 
 ## Context
 
-Phase 0 audit of `bishnuneup4ne/pulsedrop` at `9c72df9` (v2.2.0) found:
+Phase 0 audit of `bishnuneup4ne/bylane` at `9c72df9` (v2.2.0) found:
 
 - A mature **Android-only Kotlin/Compose app**: 165 `.kt` files, Kotlin 2.4.21,
   AGP 9.4.1, Room, NanoHTTPD, OkHttp, BouncyCastle, ZXing, minSdk 24,
-  targetSdk 36, `applicationId = com.pulsedrop.app`. It already ships LAN file
+  targetSdk 36, `applicationId = com.bylane.app`. It already ships LAN file
   sharing, browser guest access, chat, calls/screen share, pairing, and history.
 - **No Node.js/TypeScript, React, or Rust code exists** in this repository.
   "Path B" therefore is not a zero-rewrite bridge; both master-prompt paths
@@ -23,7 +23,7 @@ Phase 0 audit of `bishnuneup4ne/pulsedrop` at `9c72df9` (v2.2.0) found:
 - The licence is **PolyForm Noncommercial 1.0.0**, not Apache-2.0.
   Relicensing existing code is a legal decision for the copyright holder(s),
   not a search-and-replace, and is explicitly out of scope for Phase 0.
-- `pulsedrop` appears in ~200 files, including the Android package name and
+- `bylane` appears in ~200 files, including the Android package name and
   `applicationId`. Renaming `applicationId` breaks in-place upgrades for
   installed users and orphans signing/update continuity, so it must not ride
   along with a repository rename.
@@ -32,7 +32,7 @@ Phase 0 audit of `bishnuneup4ne/pulsedrop` at `9c72df9` (v2.2.0) found:
 
 **Path C — incremental evolution, in reviewable slices:**
 
-1. Rename the GitHub repository `pulsedrop` → `bylane` (GitHub redirects the
+1. Rename the GitHub repository `bylane` → `bylane` (GitHub redirects the
    old URL). Keep `applicationId`/package identity until a deliberate
    migration release is designed.
 2. Keep the Kotlin/Android core as the shipping product. Rebrand user-facing

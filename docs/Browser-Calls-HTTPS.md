@@ -5,9 +5,9 @@
 **Browsers only hand a page the microphone, camera and screen-share APIs on a secure
 origin.** A plain `http://192.168.x.x:8080` page can signal a call but can never capture
 media — `getUserMedia`/`getDisplayMedia` simply fail. That is a browser security rule,
-not a PulseDrop limitation.
+not a ByLane limitation.
 
-## What PulseDrop does about it
+## What ByLane does about it
 
 The phone serves the web UI twice:
 

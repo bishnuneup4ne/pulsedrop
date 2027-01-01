@@ -12,20 +12,20 @@ produce this file.
 
 ## 1. The headline finding
 
-**No part of PulseDrop is deployed on AWS.**
+**No part of ByLane is deployed on AWS.**
 
 The brief assumed a deployment might exist and told me to discover it rather than invent one. The
 discovery result is that it does not:
 
-* No PulseDrop process, service, container, unit file, or build artefact exists on the host.
+* No ByLane process, service, container, unit file, or build artefact exists on the host.
 * No web server of any kind is installed — no Nginx, Caddy, or Apache.
 * Nothing in the repository references AWS: no SDK dependency, no IaC, no deploy workflow, no
   Terraform/CloudFormation, no ECS/Lambda configuration. The only matches for a search of
   `aws|ec2|s3|lambda` in source are Kotlin **language** lambdas.
 * The only running container (`floodstack-proxyd`) is an unrelated SOCKS proxy from another project,
-  bound to loopback. It is not PulseDrop's and I have not touched it.
+  bound to loopback. It is not ByLane's and I have not touched it.
 
-PulseDrop's server is a **foreground HTTP server inside an Android app, bound to a phone on a local
+ByLane's server is a **foreground HTTP server inside an Android app, bound to a phone on a local
 network**. The brief's rule 6 — "do not assume the Android LAN server is meant to run on AWS" — is
 not a caution here, it is the answer: it does not run there, and moving it there would be an
 architecture change, not a deployment fix.
@@ -49,14 +49,14 @@ AWS control plane** (security groups, EBS snapshots, alarms). Those need owner c
 
 ---
 
-## 2. Deployment map of what PulseDrop actually ships
+## 2. Deployment map of what ByLane actually ships
 
 | Component | Where it runs | Public surface | Notes |
 | --- | --- | --- | --- |
-| Android app + LAN server (`PulseDropServer.kt`) | On the user's phone | The LAN only | The product. HTTP on 8080, HTTPS on a second port with a process-lifetime self-signed cert (`WebTls.kt`). |
+| Android app + LAN server (`ByLaneServer.kt`) | On the user's phone | The LAN only | The product. HTTP on 8080, HTTPS on a second port with a process-lifetime self-signed cert (`WebTls.kt`). |
 | Browser client (`WebClientHtml.kt`, 4 752 lines) | Served by the phone to LAN tabs | The LAN only | No CDN, no internet dependency — correct for offline use. |
 | Calls / relay / pairing | Phone-to-phone on the LAN | The LAN only | Relay mailbox is hosted by one phone, not by a cloud. |
-| APK releases | **GitHub Releases** | Public | One `app-release.apk` per release (since 1.7.0; `PulseDrop-<version>.apk` before), with its SHA-256 in the CI-opened "VirusTotal scan: v…" issue and, when present, in the release notes. That hash is the permanent VirusTotal link. This is the only real public distribution surface. |
+| APK releases | **GitHub Releases** | Public | One `app-release.apk` per release (since 1.7.0; `ByLane-<version>.apk` before), with its SHA-256 in the CI-opened "VirusTotal scan: v…" issue and, when present, in the release notes. That hash is the permanent VirusTotal link. This is the only real public distribution surface. |
 | Update check | `api.github.com/repos/<repo>/releases` | Public GitHub | `UpdateManager.kt:61` — no self-hosted endpoint. |
 | Install stats site (`site/`) | **Not deployed anywhere** | Nothing | `INSTALL_PING_URL` and `INSTALL_STATS_URL` are both `""` in `app/build.gradle.kts:39-40`, so the reporter stays silent in every shipped build. `dev/stats-local/server.mjs` is a local stub only. |
 | GitHub Actions | `ci.yml`, `virustotal-scan.yml` | GitHub-hosted | Unit tests, lint, unsigned release assembly. |
@@ -70,7 +70,7 @@ sitting on users' phones.
 
 ## 3. Host exposure (redacted)
 
-Listening sockets on the AWS host, all of which belong to the machine and none to PulseDrop:
+Listening sockets on the AWS host, all of which belong to the machine and none to ByLane:
 
 | Port | Bind | Assessment |
 | --- | --- | --- |
@@ -149,7 +149,7 @@ The owner must decide/do the following; I cannot substitute for any of it:
 There is no deployed service to health-check. The meaningful equivalents:
 
 * **App-level health** is the phone's server screen; `GET /api/info` is the closest thing to a health
-  endpoint, and it is intentionally public. It returns `tlsError` free text (`PulseDropServer.kt:1137`)
+  endpoint, and it is intentionally public. It returns `tlsError` free text (`ByLaneServer.kt:1137`)
   — that must be tested to never contain key material, paths, or file names.
 * **Logs** are logcat, and PRD P1/P0 items on "no secrets in logs" are untested.
 * **Resource limits** on the host: 90 GiB free disk, 30 GiB RAM available — ample for a Gradle build

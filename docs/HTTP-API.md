@@ -93,7 +93,7 @@ URLs everywhere.
 | GET / POST | `/api/messages` | Poll / send chat messages. `?since=` asks for only what moved — see [The room cursor](#the-room-cursor) |
 | DELETE | `/api/messages` | Retract a message — only what the calling tab itself wrote, and only from the same address |
 | GET | `/api/typing` | Active typing senders (public, like `/api/info`) |
-| POST | `/api/typing` | Report typing (`sender`, `typing`) — held for 6 s; requires `X-Pulse-Auth`, keyed by caller address, one write per 400 ms |
+| POST | `/api/typing` | Report typing (`sender`, `typing`) — held for 6 s; requires `X-Lane-Auth`, keyed by caller address, one write per 400 ms |
 | GET | `/api/threads` | Group threads a browser may join (`id`, `title`, `kind`, `members`) |
 | GET | `/api/events` | Server-sent events stream (`text/event-stream`) |
 | POST | `/chatupload` | Chat attachment upload |
@@ -233,7 +233,7 @@ its SHA-256, it expires after 12 hours, `POST /api/auth/logout` drops the one pr
 generating a new PIN drops all of them. Sessions live in memory: restarting the server logs every
 browser out, which is the intended policy.
 
-Send it in `X-Pulse-Auth`. No route accepts a credential in the query string any more, for a
+Send it in `X-Lane-Auth`. No route accepts a credential in the query string any more, for a
 session or for the PIN: a URL ends up in history, in `Referer`, in screenshots of a network
 panel, and in any proxy log on the way. The few requests a browser cannot attach a header to —
 `<img>` and media sources, `<a download>` links, and the `EventSource` stream — carry a ticket
@@ -259,7 +259,7 @@ A ticket names one object and opens only that object: a ticket for one file id a
 any other, and no state-changing route accepts one at all. Tickets are short-lived rather than
 single-use, so a range request or a retried download inside the window still works.
 
-One deliberate exception: the PIN is still accepted in `X-Pulse-Auth` from another **PulseDrop app**.
+One deliberate exception: the PIN is still accepted in `X-Lane-Auth` from another **ByLane app**.
 A phone uploading to a peer presents the room PIN and an older build cannot negotiate a session
 first, so this keeps mixed-version rooms working. Browsers never receive the PIN, so this is not the
 path that leaks into history or `Referer`.

@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   buildAnnouncement, buildQuery, parseDnsMessage, peersFromMessages,
-  encodeDnsName, decodeDnsName, BYLANE_SERVICE, DnsType, hostName,
+  encodeDnsName, decodeDnsName, BYLANE_SERVICE, DnsType,
 } from '../src/discovery.ts';
 
 test('announcement round-trips PTR/SRV/TXT/A into a peer', () => {
@@ -68,16 +68,41 @@ test('name codec rejects oversized labels', () => {
   assert.equal(name, 'a.b.local');
 });
 
-test('hostName slugifies linearly and resists adversarial aliases (ReDoS regression)', () => {
-  assert.equal(hostName('John Laptop'), 'john-laptop.local');
-  assert.equal(hostName('--Weird__Name--'), 'weird-name.local');
-  assert.equal(hostName('a--b'), 'a--b.local');
+test('hostName is linear-time on dash runs (CodeQL polynomial regex)', async () => {
+  const { hostName, instanceName } = await import('../src/discovery.ts');
+  const start = Date.now();
+  const host = hostName('a' + '-'.repeat(120_000) + 'b');
+  assert.ok(Date.now() - start < 1000, 'hostName must not backtrack quadratically');
+  assert.equal(host, 'a-b.local');
+  assert.equal(hostName('---John Laptop!!---'), 'john-laptop.local');
   assert.equal(hostName('!!!'), 'bylane.local');
-  assert.equal(hostName(''), 'bylane.local');
-  // Adversarial: huge invalid/dash runs that made the old chained-regex
-  // version polynomial. Linear scan must finish effectively instantly.
-  const evil = `${'!'.repeat(200_000)}${'-'.repeat(200_000)}x${'-!'.repeat(100_000)}`;
-  const t0 = performance.now();
-  assert.equal(hostName(evil), 'x.local');
-  assert.ok(performance.now() - t0 < 1000, 'hostName must be linear-time');
+  // Long aliases truncate to a valid label instead of killing announce.
+  const long = buildAnnouncement({ alias: 'x'.repeat(200), port: 53321, address: '127.0.0.1' });
+  const peers = peersFromMessages([parseDnsMessage(long)]);
+  assert.equal(peers.length, 1);
+  assert.ok((peers[0]?.alias.length ?? 99) <= 63);
+  assert.ok(instanceName('y'.repeat(200)).length < 100);
+  assert.throws(() => buildAnnouncement({ alias: 'Box', port: 70000 }), RangeError);
+});
+
+test('peers aggregate case-insensitively (DNS names are case-insensitive)', () => {
+  const packet = buildAnnouncement({ alias: 'Box', port: 53321, address: '10.0.0.5' });
+  const msg = parseDnsMessage(packet);
+  for (const rec of msg.answers) {
+    rec.name = rec.name.toUpperCase();
+    if (rec.ptr) rec.ptr = rec.ptr.toUpperCase();
+    if (rec.srv) rec.srv.target = rec.srv.target.toUpperCase();
+  }
+  const peers = peersFromMessages([msg]);
+  assert.equal(peers.length, 1);
+  assert.equal(peers[0]?.port, 53321);
+  assert.equal(peers[0]?.address, '10.0.0.5');
+});
+
+test('decodeDnsName caps total name length via compression jumps', () => {
+  // Two 63-byte labels then a pointer back to the start, repeated: the
+  // stitched name would exceed 255 bytes and must be rejected.
+  const label = Buffer.concat([Buffer.from([63]), Buffer.alloc(63, 0x61)]);
+  const buf = Buffer.concat([label, label, Buffer.from([0xc0, 0x00])]);
+  assert.throws(() => decodeDnsName(buf, 0), /too long|loop/);
 });

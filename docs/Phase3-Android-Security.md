@@ -6,7 +6,7 @@ Stacked on Phase 2 (`feat/bylane-phase2-server`). Android-only changes;
 ## What changed
 
 1. **Bundled Conscrypt 2.10.0** (`org.conscrypt:conscrypt-android`),
-   inserted at provider position 1 in `PulseDropApp.onCreate()` inside a
+   inserted at provider position 1 in `ByLaneApp.onCreate()` inside a
    try/catch (`security/ConscryptProvider.kt`). 2.10.0 is the current
    release (Nov 2026); TLS has offered the post-quantum hybrid group
    `X25519MLKEM768` by default since 2.7.0. Bundling it means HTTPS from

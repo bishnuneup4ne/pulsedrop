@@ -12,7 +12,7 @@ then name a cause. Every number below came from a command listed in *Commands ac
 
 ## What can be measured here, and what cannot
 
-The host — `PulseDropServer` on NanoHTTPD 2.3.1 — runs unmodified under Robolectric, so handler
+The host — `ByLaneServer` on NanoHTTPD 2.3.1 — runs unmodified under Robolectric, so handler
 cost, payload size, socket throughput and event fan-out are all real measurements. One of the four
 symptoms the PRD names is **not measurable on this machine at all**, and the other three are measurable
 only in part:
@@ -33,7 +33,7 @@ hand over p50/p95 from a machine that is not the target is to say which machine 
 
 ## The numbers
 
-`HostBaselineProbe` (test sources, skipped unless `PULSEDROP_PROBE=true`) prints these rows; 15–20
+`HostBaselineProbe` (test sources, skipped unless `BYLANE_PROBE=true`) prints these rows; 15–20
 samples per measurement, percentiles of the samples actually taken.
 
 ### The document, and the poll that follows it
@@ -154,7 +154,7 @@ number above is about the server's own cost, which is the part this machine can 
 ## Confirmed bottlenecks, one per symptom
 
 **1. [confirmed] Every message read is the whole history, and one doorbell could start several of
-them at once.** `PulseDropServer.kt:2094-2131` serialises every visible message under
+them at once.** `ByLaneServer.kt:2094-2131` serialises every visible message under
 `synchronized(messages)` — no cursor, no `since`, no pagination — and `WebClientHtml.kt:4860-4867`
 asks for all of it every 2 s. On top of that the `message` and `deleted` doorbells called
 `fetchMessages()` directly, with nothing stopping a second, third and fourth copy from running
@@ -166,7 +166,7 @@ change. The 517 KB payload itself is not fixed: giving the route a cursor change
 that is a decision, not a patch.
 
 **2. [confirmed] A room one tab too large went intermittently deaf.** `maxEventStreams = 8`
-(`PulseDropServer.kt:557`) was enforced by evicting the oldest stream. The evicted tab's reconnect
+(`ByLaneServer.kt:557`) was enforced by evicting the oldest stream. The evicted tab's reconnect
 then evicted the next, and the next — nine tabs in a room produced a rotating blackout in which no
 tab could trust its stream, which reads as "the web client stopped updating" rather than as any
 error. Fixed: the newcomer is refused with `503` + `Retry-After: 15` and keeps its poll, so
@@ -260,7 +260,7 @@ and this document with the probe as #80.
 | Change | Files | Test |
 | --- | --- | --- |
 | One message read at a time, with a trailing re-run so a change during a read is never lost; SSE reconnect on exponential backoff with jitter that resets only after a connection that actually lived; the event ticket taken from the same cache every other ticketed URL uses; a pending reconnect cancelled on unload. | `server/WebClientHtml.kt` | `WebClientRequestDisciplineTest` — 7 tests over the served page text |
-| A ninth stream is refused, not bought with somebody else's. | `server/PulseDropServer.kt:1595-1626` | `EventStreamAdmissionTest` |
+| A ninth stream is refused, not bought with somebody else's. | `server/ByLaneServer.kt:1595-1626` | `EventStreamAdmissionTest` |
 | A refused admission probes the holders first, so a closed tab's seat returns in about a second rather than at the next heartbeat. | same route | same test, `a seat returns when its tab goes away` |
 | PDF pages and send-screen metadata off the main thread. | `ui/components/AttachmentPreview.kt`, `ui/screens/SendScreen.kt` | `SendScreenTest`; the preview change is verified by build + suite only |
 | Test transport: a chunked-response reader, because asserting on a stream without decoding its framing measures the test. | `RoomHttp.kt` (`live`, `LiveStream`) | used by the admission test and the probe |
@@ -272,7 +272,7 @@ one fix being paid by every tab, and it is worth stating next to the 517 KB it a
 
 | Change | Files | Test |
 | --- | --- | --- |
-| `gzip` for `application/json` and `text/html` bodies of at least 1 KiB, through NanoHTTPD's own `useGzipWhenAccepted` hook so the chunked framing stays the library's. Streams, media and archives are excluded by MIME and by being unmeasurable without draining. | `server/PulseDropServer.kt` (`useGzipWhenAccepted`) | `ResponseEncodingTest` — asserts the encoding, the framing, and that the decoded bytes are identical to the identity response |
+| `gzip` for `application/json` and `text/html` bodies of at least 1 KiB, through NanoHTTPD's own `useGzipWhenAccepted` hook so the chunked framing stays the library's. Streams, media and archives are excluded by MIME and by being unmeasurable without draining. | `server/ByLaneServer.kt` (`useGzipWhenAccepted`) | `ResponseEncodingTest` — asserts the encoding, the framing, and that the decoded bytes are identical to the identity response |
 | `ETag` over the exact bytes each caller would receive, `Vary: Accept-Encoding`, and a `304` that carries neither a body nor a `Content-Length`. | same file (`revalidate`, `NotModified`) | same test, including that a `304` leaves the keep-alive connection usable for the next request |
 | The tab offers its validator and treats `304` as "unchanged" rather than as an outage (`Response.ok` is false for 304). | `server/WebClientHtml.kt` | `the page offers its validator and does not read the answer as an outage` |
 | Test transport: `RoomHttp.raw` / `Wire`, which rejoin chunk records and undo gzip, and count the bytes the socket actually carried. | `RoomHttp.kt`, `TabSession.kt` | used by the encoding test and by the probe's `encodingOnTheWire` |
@@ -305,7 +305,7 @@ part is the bound itself, which is what `WebOutboxTest` tests.
 
 | Change | Files | Test |
 | --- | --- | --- |
-| A revision stamped on every mutation of the room — an arrival, an in-place retraction, and the eviction retention causes — plus a generation for the visibility rules. | `server/PulseDropServer.kt` (`roomRev`, `entryRevs`, `visibilityEpoch`, `stampRoomLocked`, the `webThreads` setter) | `RoomCursorTest` — 14 tests: 8 from `perf/room-cursor`, 3 asserting the claims that were only prose, 3 for the window below |
+| A revision stamped on every mutation of the room — an arrival, an in-place retraction, and the eviction retention causes — plus a generation for the visibility rules. | `server/ByLaneServer.kt` (`roomRev`, `entryRevs`, `visibilityEpoch`, `stampRoomLocked`, the `webThreads` setter) | `RoomCursorTest` — 14 tests: 8 from `perf/room-cursor`, 3 asserting the claims that were only prose, 3 for the window below |
 | `GET /api/messages?since=<marker>` answers only the entries that moved and says so with `X-Room-Delta: 1`. A marker from another address, or from before a thread was opened, is refused and the room goes out whole. | same route (`roomScope`, `parseRoomCursor`) | `one address's cursor is not another address's`, `a thread opened after a cursor forces a whole read rather than a patch` |
 | The marker travels in `X-Room-Cursor`, so the array keeps the shape every reader already parses — a tab that sends no `since` gets exactly what it got before. | same | `a first read is the whole room and hands back a marker for the next one`, `the cursor carries no credential` |
 | The tab offers its marker and folds a patch into what it holds instead of replacing the room with the patch. | `server/WebClientHtml.kt` (`roomCursor`, `mergeRoomPatch`, `processMessages`) | `the tab folds a patch and replaces a whole room`; the one-reader rule in `WebClientRequestDisciplineTest` now matches the URL-as-variable shape |
@@ -331,7 +331,7 @@ two readers disagree about are the whole of it; the bytes on the wire did not ch
 
 | Change | Files | Test |
 | --- | --- | --- |
-| The answer names the window it trims to: `X-Room-Window: 2000`. Additive, and a reader that ignores it behaves exactly as before. | `server/PulseDropServer.kt` (the `GET /api/messages` headers) | `the room tells a tab how much of it the phone keeps`, `a room past its cap retires entries the tab is still holding` |
+| The answer names the window it trims to: `X-Room-Window: 2000`. Additive, and a reader that ignores it behaves exactly as before. | `server/ByLaneServer.kt` (the `GET /api/messages` headers) | `the room tells a tab how much of it the phone keeps`, `a room past its cap retires entries the tab is still holding` |
 | The tab prunes to that window from the front — the same end the phone trims from — after folding a patch. Only a retired entry can fall outside it, because the tab's list is a subset of the room's, so this cannot drop a live message. | `server/WebClientHtml.kt` (`roomWindow`, `processMessages`, `mergeRoomPatch`'s comment) | `the tab prunes to the window the phone sent`; in the browser, `/tmp/pd_window_probe.py` — 7 checks, including that the two id sets end up equal and that the converging read was still a patch |
 
 Why not refuse the cursor at an eviction instead, which needs no new header: a cursor is minted as the
@@ -384,7 +384,7 @@ owner, because "fast" and "allowed" are different questions.
 ## Commands actually run, and what they returned
 
 ```
-./gradlew :app:testDebugUnitTest --tests 'com.pulsedrop.app.server.EventStreamAdmissionTest'
+./gradlew :app:testDebugUnitTest --tests 'com.bylane.app.server.EventStreamAdmissionTest'
     BUILD SUCCESSFUL — 2 tests, 0 failures (4.634 s, 0.693 s)
 ./gradlew :app:testDebugUnitTest                        # the whole unit suite
     BUILD SUCCESSFUL in 4m 30s — 70 classes, 548 tests, 5 skipped, 0 failures, 0 errors
@@ -392,11 +392,11 @@ owner, because "fast" and "allowed" are different questions.
     BUILD SUCCESSFUL in 4m 57s — 70 classes, 548 tests, 5 skipped, 0 failures, 0 errors
 ./gradlew :app:lintDebug
     BUILD SUCCESSFUL in 32s — no issues reported        # re-read below: it had 62 warnings
-PULSEDROP_PROBE=true ./gradlew :app:testDebugUnitTest --tests '…HostBaselineProbe'
+BYLANE_PROBE=true ./gradlew :app:testDebugUnitTest --tests '…HostBaselineProbe'
     BUILD SUCCESSFUL in 1m 13s — the rows above
 ./gradlew :app:testDebugUnitTest --tests '…ResponseEncodingTest'
     BUILD SUCCESSFUL — 8 tests, 0 failures
-PULSEDROP_PROBE=true PULSEDROP_PROBE_OUT=… ./gradlew :app:testDebugUnitTest --tests '…HostBaselineProbe'
+BYLANE_PROBE=true BYLANE_PROBE_OUT=… ./gradlew :app:testDebugUnitTest --tests '…HostBaselineProbe'
     BUILD SUCCESSFUL — the encoding-on-the-wire rows, after the 429 retry below
 ./gradlew :app:testDebugUnitTest :app:lintDebug      # the whole suite plus lint, over this batch
     BUILD SUCCESSFUL in 4m 28s — 71 classes, 557 tests, 6 skipped, 0 failures, 0 errors
@@ -410,7 +410,7 @@ PULSEDROP_PROBE=true PULSEDROP_PROBE_OUT=… ./gradlew :app:testDebugUnitTest --
     lint: 0 errors, 62 warnings — the same 62, so nothing here added one
 ./gradlew :app:testDebugUnitTest --tests '…server.RoomCursorTest'
     BUILD SUCCESSFUL in 9s — 8 tests, 0 failures, 0 errors
-PULSEDROP_PROBE=true PULSEDROP_PROBE_OUT=… ./gradlew :app:testDebugUnitTest --tests '…HostBaselineProbe'
+BYLANE_PROBE=true BYLANE_PROBE_OUT=… ./gradlew :app:testDebugUnitTest --tests '…HostBaselineProbe'
     BUILD SUCCESSFUL in 3m 21s — the encoding rows above and the cursor rows
 ./gradlew :app:testDebugUnitTest :app:lintDebug      # the whole suite plus lint, over the cursor
     BUILD SUCCESSFUL in 5m 50s — 73 classes, 575 tests, 7 skipped, 0 failures, 0 errors
@@ -430,7 +430,7 @@ PULSEDROP_PROBE=true PULSEDROP_PROBE_OUT=… ./gradlew :app:testDebugUnitTest --
 ./gradlew :app:testDebugUnitTest :app:lintDebug --rerun-tasks   # over the cursor-gap branch
     BUILD SUCCESSFUL in 5m 7s — 73 classes, 581 tests, 7 skipped, 0 failures, 0 errors
     lint: 0 errors, 62 warnings — unchanged again
-PULSEDROP_PROBE=true PULSEDROP_PROBE_OUT=… ./gradlew :app:testDebugUnitTest --tests '…HostBaselineProbe.startupCostAndBindConflict'
+BYLANE_PROBE=true BYLANE_PROBE_OUT=… ./gradlew :app:testDebugUnitTest --tests '…HostBaselineProbe.startupCostAndBindConflict'
     BUILD SUCCESSFUL in 11s — the startup rows above
 ```
 

@@ -25,3 +25,4 @@ signing.properties
 # Editor / tool scratch
 .qoder/
 *.log
+.gradle-home/
