@@ -24,7 +24,7 @@ export function generateDualIdentity(): DualIdentityKeys {
 }
 
 function message(context: string, payload: Buffer): Buffer {
-  if (context.includes('\0')) throw new Error('context must not contain NUL');
+  if (!context || context.includes('\0')) throw new Error('context must be non-empty and NUL-free');
   return Buffer.concat([SIG_DOMAIN, Buffer.from(context + '\0', 'utf8'), payload]);
 }
 

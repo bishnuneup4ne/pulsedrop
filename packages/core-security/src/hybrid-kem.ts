@@ -127,10 +127,33 @@ export function ratchetKey(currentChain: Buffer, epoch: number): { nextKey: Buff
   return { nextKey, nextChain };
 }
 
-/** Transcript hash binding both public keys, ciphertext and suite. */
-export function transcriptHash(suiteId: number, initiatorPk: Buffer, responderPk: Buffer, ct: Buffer): Buffer {
-  return crypto.createHash('sha3-256')
+export interface TranscriptParts {
+  suiteId: number;
+  initiatorPk: Buffer;
+  responderPk: Buffer;
+  ct: Buffer;
+  /** Dual-sig identity public keys, when pairing auth is in play. Binding
+   *  them here is what ties the SAS to the identity — without them a MITM
+   *  can relay SAS while substituting identities. */
+  initiatorIdentity?: Buffer;
+  responderIdentity?: Buffer;
+}
+
+/** Transcript hash: domain-separated, length-prefixed fields, suite byte
+ *  validated (257 must not alias to 1). */
+export function transcriptHash(parts: TranscriptParts): Buffer {
+  if (!Number.isInteger(parts.suiteId) || parts.suiteId < 0 || parts.suiteId > 0xff) {
+    throw new RangeError('suiteId must be a byte');
+  }
+  const hash = crypto.createHash('sha3-256')
     .update(Buffer.from('bylane-v2-transcript\0', 'ascii'))
-    .update(Buffer.from([suiteId]))
-    .update(initiatorPk).update(responderPk).update(ct).digest();
+    .update(Buffer.from([parts.suiteId]));
+  const fields = [parts.initiatorPk, parts.responderPk, parts.ct,
+    parts.initiatorIdentity ?? Buffer.alloc(0), parts.responderIdentity ?? Buffer.alloc(0)];
+  for (const f of fields) {
+    const len = Buffer.alloc(4);
+    len.writeUInt32BE(f.length, 0);
+    hash.update(len).update(f);
+  }
+  return hash.digest();
 }

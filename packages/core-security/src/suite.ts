@@ -25,7 +25,8 @@ export interface SuiteSpec {
 
 const SIXTEEN_GIB = 16n * 1024n * 1024n * 1024n;
 
-export const SUITES: Record<ActiveSuiteId, SuiteSpec> = {
+// Frozen: mutating a spec must not change crypto behaviour process-wide.
+export const SUITES: Record<ActiveSuiteId, SuiteSpec> = Object.freeze({
   [SUITE_ID.XWING_AES256GCM]: {
     id: SUITE_ID.XWING_AES256GCM,
     name: 'X-Wing + AES-256-GCM + ML-DSA-65/Ed25519',
@@ -38,7 +39,8 @@ export const SUITES: Record<ActiveSuiteId, SuiteSpec> = {
     cipher: 'chacha20-poly1305', keyLen: 32, nonceLen: 12, tagLen: 16,
     rekeyBytes: SIXTEEN_GIB, rekeyChunkLimit: 0xffff_ffffn,
   },
-};
+});
+for (const spec of Object.values(SUITES)) Object.freeze(spec);
 
 export class UnsupportedSuiteError extends Error {}
 

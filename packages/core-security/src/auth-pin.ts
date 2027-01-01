@@ -2,14 +2,22 @@ import crypto from 'node:crypto';
 import { promisify } from 'node:util';
 
 // Pairing PIN + QR fragment-token guard.
-// Fixes vs draft: scrypt runs async (scryptSync lets an attacker stall the
-// event loop), global-failure rotation RETURNS the new credentials via
-// onRotate instead of silently locking the legitimate host out, and
-// maxmem is raised — N=32768,r=8 exceeds Node's 32 MiB default and the
-// draft parameters throw ERR_CRYPTO_INVALID_SCRYPT_PARAMS as written.
+//
+// Review fixes baked in:
+// - Every operation is serialised through one queue. Without that, parallel
+//   guesses all pass the lock check before any failure is recorded (60
+//   concurrent guesses against a 5-attempt lockout, reproduced), and
+//   concurrent rotate() calls interleave salt/hash pairs so neither PIN
+//   verifies. Serialising also caps concurrent scrypt (CPU DoS).
+// - rotate() builds the new state fully, then swaps it atomically, and
+//   delivers credentials via onRotate instead of silently locking the host
+//   out. A throwing onRotate callback cannot crash the guard.
+// - scrypt maxmem is raised: N=32768,r=8 exceeds Node's 32 MiB default and
+//   the PRD draft parameters throw ERR_CRYPTO_INVALID_SCRYPT_PARAMS.
 const scryptAsync = promisify(crypto.scrypt) as (
   password: string, salt: Buffer, keylen: number, options: crypto.ScryptOptions,
 ) => Promise<Buffer>;
+const SCRYPT_OPTS: crypto.ScryptOptions = { N: 32768, r: 8, p: 1, maxmem: 64 * 1024 * 1024 };
 
 export interface PairingCredentials { pin: string; qrFragmentToken: string; expiresAt: number }
 export interface PairingAuthOptions {
@@ -35,6 +43,7 @@ export class PairingAuthGuard {
   #maxGlobalFails: number;
   #onRotate?: PairingAuthOptions['onRotate'];
   #now: () => number;
+  #queue: Promise<unknown> = Promise.resolve();
   #ready: Promise<PairingCredentials>;
 
   constructor(options: PairingAuthOptions = {}) {
@@ -43,28 +52,43 @@ export class PairingAuthGuard {
     this.#maxGlobalFails = options.maxGlobalFails ?? 15;
     this.#onRotate = options.onRotate;
     this.#now = options.now ?? Date.now;
-    this.#ready = this.rotate('initial');
+    this.#ready = this.#enqueue(() => this.#rotateLocked('initial'));
+    // Prevent an unhandled rejection if the caller awaits ready() late;
+    // ready() still surfaces the error to whoever does await it.
+    this.#ready.catch(() => undefined);
   }
 
-  /** Resolves once the initial PIN hash exists. Await before serving. */
   ready(): Promise<PairingCredentials> { return this.#ready; }
   get expiresAt(): number { return this.#expiresAt; }
 
-  async rotate(reason: 'initial' | 'manual' | 'global-lockout' = 'manual'): Promise<PairingCredentials> {
+  #enqueue<T>(fn: () => Promise<T>): Promise<T> {
+    const result = this.#queue.then(fn, fn);
+    this.#queue = result.catch(() => undefined);
+    return result;
+  }
+
+  rotate(reason: 'manual' | 'global-lockout' = 'manual'): Promise<PairingCredentials> {
+    return this.#enqueue(() => this.#rotateLocked(reason));
+  }
+
+  async #rotateLocked(reason: 'initial' | 'manual' | 'global-lockout'): Promise<PairingCredentials> {
     const pin = String(crypto.randomInt(0, 1_000_000)).padStart(6, '0');
     const qrToken = crypto.randomBytes(32);
-    this.#salt = crypto.randomBytes(16);
-    const pinHash = await scryptAsync(pin, this.#salt, 32, { N: 32768, r: 8, p: 1, maxmem: 64 * 1024 * 1024 });
+    const salt = crypto.randomBytes(16);
+    const pinHash = await scryptAsync(pin, salt, 32, SCRYPT_OPTS);
+    const qrTokenHash = crypto.createHash('sha3-256').update(qrToken).digest();
+    // Atomic swap: no observer can see a mismatched salt/hash pair.
     this.#pinHash.fill(0);
     this.#qrTokenHash.fill(0);
+    this.#salt = salt;
     this.#pinHash = pinHash;
-    this.#qrTokenHash = crypto.createHash('sha3-256').update(qrToken).digest();
+    this.#qrTokenHash = qrTokenHash;
     this.#globalFailures = 0;
     this.#ipLocks.clear();
     this.#expiresAt = this.#now() + this.#ttlMs;
     const creds = { pin, qrFragmentToken: qrToken.toString('base64url'), expiresAt: this.#expiresAt };
     qrToken.fill(0);
-    this.#onRotate?.(creds, reason);
+    try { this.#onRotate?.(creds, reason); } catch { /* host callback must not break the guard */ }
     return creds;
   }
 
@@ -79,10 +103,12 @@ export class PairingAuthGuard {
   async #recordFailure(ip: string): Promise<void> {
     this.#globalFailures++;
     if (this.#globalFailures >= this.#maxGlobalFails) {
-      await this.rotate('global-lockout'); // new creds reach host via onRotate
+      await this.#rotateLocked('global-lockout');
       return;
     }
     const rec = this.#ipLocks.get(ip) ?? { failures: 0, lockedUntil: 0 };
+    // Decay: a lockout that has fully expired resets the escalation.
+    if (rec.lockedUntil > 0 && this.#now() >= rec.lockedUntil) rec.failures = 0;
     rec.failures++;
     if (rec.failures >= this.#maxIpFails) {
       const step = Math.min(rec.failures - this.#maxIpFails, BACKOFF_MS.length - 1);
@@ -91,31 +117,38 @@ export class PairingAuthGuard {
     this.#ipLocks.set(ip, rec);
   }
 
-  async verifyPin(ip: string, candidatePin: string): Promise<boolean> {
-    await this.#ready;
-    this.#assertNotLocked(ip);
-    if (!/^\d{6}$/.test(candidatePin)) { await this.#recordFailure(ip); return false; }
-    const candidateHash = await scryptAsync(candidatePin, this.#salt, 32, { N: 32768, r: 8, p: 1, maxmem: 64 * 1024 * 1024 });
-    const ok = candidateHash.length === this.#pinHash.length
-      && crypto.timingSafeEqual(candidateHash, this.#pinHash);
-    candidateHash.fill(0);
-    if (!ok) { await this.#recordFailure(ip); return false; }
+  #recordSuccess(ip: string): void {
     this.#ipLocks.delete(ip);
-    return true;
+    this.#globalFailures = 0;
   }
 
-  async verifyQrToken(ip: string, tokenB64Url: string): Promise<boolean> {
-    await this.#ready;
-    this.#assertNotLocked(ip);
-    const raw = Buffer.from(tokenB64Url, 'base64url');
-    if (raw.length !== 32) { raw.fill(0); await this.#recordFailure(ip); return false; }
-    const digest = crypto.createHash('sha3-256').update(raw).digest();
-    raw.fill(0);
-    const ok = crypto.timingSafeEqual(digest, this.#qrTokenHash);
-    digest.fill(0);
-    if (!ok) { await this.#recordFailure(ip); return false; }
-    this.#ipLocks.delete(ip);
-    return true;
+  verifyPin(ip: string, candidatePin: string): Promise<boolean> {
+    return this.#enqueue(async () => {
+      this.#assertNotLocked(ip);
+      if (!/^\d{6}$/.test(candidatePin)) { await this.#recordFailure(ip); return false; }
+      const candidateHash = await scryptAsync(candidatePin, this.#salt, 32, SCRYPT_OPTS);
+      const ok = candidateHash.length === this.#pinHash.length
+        && crypto.timingSafeEqual(candidateHash, this.#pinHash);
+      candidateHash.fill(0);
+      if (!ok) { await this.#recordFailure(ip); return false; }
+      this.#recordSuccess(ip);
+      return true;
+    });
+  }
+
+  verifyQrToken(ip: string, tokenB64Url: string): Promise<boolean> {
+    return this.#enqueue(async () => {
+      this.#assertNotLocked(ip);
+      const raw = Buffer.from(tokenB64Url, 'base64url');
+      if (raw.length !== 32) { raw.fill(0); await this.#recordFailure(ip); return false; }
+      const digest = crypto.createHash('sha3-256').update(raw).digest();
+      raw.fill(0);
+      const ok = crypto.timingSafeEqual(digest, this.#qrTokenHash);
+      digest.fill(0);
+      if (!ok) { await this.#recordFailure(ip); return false; }
+      this.#recordSuccess(ip);
+      return true;
+    });
   }
 
   wipe(): void {

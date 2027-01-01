@@ -24,7 +24,7 @@ export async function runSecuritySelfTest(): Promise<SelfTestResult> {
   const { ct, sharedSecret } = xwingEncapsulate(b.pk);
   const shared2 = xwingDecapsulate(b.skSeed, ct);
   checks.xwingRoundtrip = crypto.timingSafeEqual(sharedSecret, shared2);
-  const th = transcriptHash(suite.id, a.pk, b.pk, ct);
+  const th = transcriptHash({ suiteId: suite.id, initiatorPk: a.pk, responderPk: b.pk, ct });
   const k1 = deriveSessionKeys(sharedSecret, th);
   const k2 = deriveSessionKeys(shared2, th);
   checks.sessionKeysAgree = k1.sasPhrase === k2.sasPhrase && k1.c2sKey.equals(k2.c2sKey);
@@ -35,12 +35,13 @@ export async function runSecuritySelfTest(): Promise<SelfTestResult> {
       suite: s, direction: 'C2S' as const, transferId: crypto.randomBytes(16),
       epoch: 0, chunkIndex: 7n, totalChunks: 10n, flags: 0,
     };
-    const frame = encryptChunk(k1.c2sKey, header, Buffer.from('bylane self-test'));
+    const cipherKey = crypto.createHash('sha256').update(k1.c2sKey).update(s.cipher).digest();
+    const frame = encryptChunk(cipherKey, header, Buffer.from('bylane self-test'));
     checks[`aeadRoundtrip:${s.cipher}`] =
-      decryptChunk(k1.c2sKey, header, frame).toString() === 'bylane self-test';
+      decryptChunk(cipherKey, header, frame).toString() === 'bylane self-test';
     const tampered = Buffer.from(frame);
     tampered[tampered.length - 1] = (tampered[tampered.length - 1] as number) ^ 1;
-    try { decryptChunk(k1.c2sKey, header, tampered); checks[`aeadTamperRejected:${s.cipher}`] = false; }
+    try { decryptChunk(cipherKey, header, tampered); checks[`aeadTamperRejected:${s.cipher}`] = false; }
     catch { checks[`aeadTamperRejected:${s.cipher}`] = true; }
   }
 

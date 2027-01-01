@@ -1,6 +1,6 @@
 # ByLane security core — Phase 1 notes
 
-Status: Phase 1 landed as `packages/core-security` (primitives + tests,
+Status: Phase 1 proposed as `packages/core-security` (primitives + tests,
 not yet wired into the Android app or any server). This page records where
 the two source specs disagreed and what still needs a decision, so later
 phases don't silently pick one.
@@ -34,3 +34,13 @@ phases don't silently pick one.
 2. **Phase 3** — Android: Conscrypt `X25519MLKEM768`, biometric gate,
    `FLAG_SECURE`; decide minSdk (currently 24, PRD assumes 12+/31).
 3. **Phase 4** — UI simplification, after deciding the fate of chat/calls.
+
+## Phase 2 blockers carried from the PR #116 review
+
+- Browser Web Worker PQC client + Node<->browser known-answer cross-tests
+  for X-Wing/ML-DSA (self-roundtrip cannot catch combiner divergence).
+- `dist/` build + type declarations so the package is consumable outside
+  the workspace; declare `typescript`/`@types/node` and add a typecheck.
+- CI workflow for the package (blocked on GitHub workflows permission).
+- Audit checkpoint anchoring (where the signed head lives) and SLH-DSA
+  release-root verification.

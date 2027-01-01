@@ -10,7 +10,13 @@ export interface HttpGuardConfig {
 }
 
 export function isLanIp(ipRaw: string): boolean {
-  const ip = ipRaw.startsWith('::ffff:') ? ipRaw.slice(7) : ipRaw;
+  let ip = ipRaw.startsWith('::ffff:') ? ipRaw.slice(7) : ipRaw;
+  // Dual-stack peers may arrive as ::ffff:c0a8:0101 (hex form).
+  const hexMapped = /^([0-9a-f]{1,4}):([0-9a-f]{1,4})$/i.exec(ip);
+  if (ipRaw.startsWith('::ffff:') && hexMapped) {
+    const hi = parseInt(hexMapped[1], 16), lo = parseInt(hexMapped[2], 16);
+    ip = `${hi >> 8}.${hi & 0xff}.${lo >> 8}.${lo & 0xff}`;
+  }
   if (net.isIPv4(ip)) {
     const [a, b] = ip.split('.').map(Number) as [number, number];
     if (a === 127 || a === 10) return true;
@@ -33,6 +39,9 @@ export function isLanIp(ipRaw: string): boolean {
 }
 
 export function applySecurityHeaders(res: ServerResponse, nonce: string, strictHttps: boolean): void {
+  // The nonce is interpolated into CSP; reject anything that could break
+  // out of the quoted directive.
+  if (!/^[A-Za-z0-9+/=_-]{8,128}$/.test(nonce)) throw new RangeError('invalid CSP nonce');
   res.setHeader('Content-Security-Policy',
     `default-src 'self'; script-src 'self' 'nonce-${nonce}'; style-src 'self' 'unsafe-inline'; ` +
     `img-src 'self' data: blob:; connect-src 'self' ws: wss:; object-src 'none'; ` +
@@ -52,7 +61,11 @@ export function checkRequestGuard(req: IncomingMessage, cfg: HttpGuardConfig, cs
   if (!cfg.allowNonLan && !isLanIp(peerIp)) return { ok: false, code: 403, reason: 'NON_LAN_PEER_BLOCKED' };
   const host = (req.headers.host ?? '').toLowerCase();
   if (!cfg.allowedHosts.has(host)) return { ok: false, code: 421, reason: 'HOST_NOT_ALLOWED' };
-  if (req.method && !['GET', 'HEAD', 'OPTIONS'].includes(req.method)) {
+  // WebSocket upgrades are GETs but are stateful and cross-site hijackable;
+  // they get the same Origin/CSRF treatment as mutations.
+  const isUpgrade = String(req.headers.upgrade ?? '').toLowerCase() === 'websocket';
+  if (isUpgrade || (req.method && !['GET', 'HEAD', 'OPTIONS'].includes(req.method))) {
+    if (csrfToken.length < 16) return { ok: false, code: 500, reason: 'CSRF_TOKEN_NOT_CONFIGURED' };
     const sfs = req.headers['sec-fetch-site'];
     if (sfs && sfs !== 'same-origin' && sfs !== 'none') {
       return { ok: false, code: 403, reason: 'CROSS_SITE_BLOCKED' };
