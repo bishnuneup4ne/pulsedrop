@@ -181,7 +181,7 @@ class AboutScreenTest {
         compose.onNodeWithText("2.3.1", substring = true).assertIsDisplayed()
         compose.onNodeWithText("BSD-3-Clause").assertIsDisplayed()
         scrollTo("about_dep_com.squareup.okhttp3:okhttp")
-        compose.onNodeWithText("4.10.0", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("5.5.1", substring = true).assertIsDisplayed()
     }
 
     @Test
@@ -208,7 +208,7 @@ class AboutScreenTest {
     @Test
     fun everyLinkUrlIsOneThisProjectOrItsLicensesActuallyName() {
         assertTrue(ABOUT_LINKS.all {
-            it.url.startsWith("https://github.com/bishnuneup4ne/pulsedrop") ||
+            it.url.startsWith("https://github.com/bishnuneup4ne/bylane") ||
                     it.url.startsWith("https://polyformproject.org/licenses/noncommercial") ||
                     it.url == "https://www.apache.org/licenses/LICENSE-2.0"
         })

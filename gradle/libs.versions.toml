@@ -15,7 +15,13 @@ roomCompiler = "2.8.5"
 coilCompose = "2.7.0"
 okhttp = "5.5.1"
 nanohttpd = "2.3.1"
-bouncycastle = "1.78.1"
+# Pinned at 1.84, not latest: 1.85+ bcprov/bcpkix are multi-release jars carrying
+# Java 25 bytecode (META-INF/versions/25), which breaks CodeQL autobuild (Temurin 17
+# runner) and AGP's dependency Java-version checker; #130 (1.87 alone) failed both
+# Build/test/lint and Analyze (java-kotlin) on a green base. 1.84 is the last
+# versions/9-only release and still a large security step from 1.78.1. Revisit when
+# the CodeQL workflow moves to a JDK 25 manual build.
+bouncycastle = "1.84"
 zxing = "3.5.4"
 zxingAndroidEmbedded = "4.3.0"
 kotlinxCoroutinesAndroid = "1.11.0"
@@ -27,6 +33,8 @@ core = "1.6.1"
 runner = "1.6.2"
 kotlinxCoroutinesTest = "1.11.0"
 robolectric = "4.16.1"
+conscrypt = "2.10.0"
+biometric = "1.1.0"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -63,6 +71,8 @@ androidx-core = { group = "androidx.test", name = "core", version.ref = "core" }
 androidx-runner = { group = "androidx.test", name = "runner", version.ref = "runner" }
 kotlinx-coroutines-test = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-test", version.ref = "kotlinxCoroutinesTest" }
 robolectric = { group = "org.robolectric", name = "robolectric", version.ref = "robolectric" }
+conscrypt-android = { group = "org.conscrypt", name = "conscrypt-android", version.ref = "conscrypt" }
+androidx-biometric = { group = "androidx.biometric", name = "biometric", version.ref = "biometric" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

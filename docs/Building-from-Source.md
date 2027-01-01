@@ -13,8 +13,8 @@ downloaded distribution verifiable.
 ## Clone and build
 
 ```bash
-git clone https://github.com/bishnuneup4ne/pulsedrop.git
-cd pulsedrop
+git clone https://github.com/bishnuneup4ne/bylane.git
+cd bylane
 
 # point at your SDK if ANDROID_HOME is unset
 echo "sdk.dir=/path/to/Android/Sdk" > local.properties
@@ -100,5 +100,5 @@ carries, scans it and posts the permanent report link as an issue.
 
 `docs/` is the source of the GitHub wiki: same filenames, same page titles. Change a page
 here, then copy it into the wiki clone
-(`https://github.com/bishnuneup4ne/pulsedrop.wiki.git`) so the two do not drift. The wiki is
+(`https://github.com/bishnuneup4ne/bylane.wiki.git`) so the two do not drift. The wiki is
 what readers see; this folder is what reviewers can diff in a pull request.

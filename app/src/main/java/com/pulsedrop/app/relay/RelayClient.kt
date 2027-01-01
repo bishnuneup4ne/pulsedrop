@@ -68,9 +68,13 @@ class RelayClient(
         }
         val deviceId = info.optString("deviceId")
         if (deviceId.isBlank()) return false
-        val host = Host(ip, port, deviceId, info.optString("deviceName", "PulseDrop host"))
-        // A second attach to the same host must not stack pollers.
-        if (_attached.value?.deviceId == deviceId) return true
+        val host = Host(ip, port, deviceId, info.optString("deviceName", "ByLane host"))
+        // A second attach to the same host must not stack pollers — but the same host at a new
+        // address (DHCP moved it) must replace the endpoint, or the poller keeps dialling the
+        // old one until it gives up. The poll loop re-reads _attached each round, so swapping
+        // the value is enough; startPolling() below no-ops while a poller is already running.
+        val current = _attached.value
+        if (current?.deviceId == deviceId && current.ip == ip && current.port == port) return true
         _attached.value = host
         startPolling()
         return true

@@ -163,6 +163,36 @@ class ChatStoreTest {
     }
 
     @Test
+    fun aRedeliveryAfterDeletionDoesNotResurrectTheWords() = runBlocking {
+        // The same message can arrive twice — direct and relayed — and the second copy can land
+        // after the retraction. The tombstone flag already outranked it; the text, the FTS row
+        // and the thread preview have to follow, or search finds a deleted message.
+        val dao = open().chatMessageDao()
+        val msg = message("m1", text = "something regrettable")
+        dao.record(msg, "Aya", true)
+        dao.strikeOut("m1")
+
+        dao.record(msg, "Aya", true)
+
+        val row = dao.findById("m1")
+        assertTrue(row!!.deleted)
+        assertEquals("", row.text)
+        assertTrue(dao.search("regrettable", limit = 10).isEmpty())
+        assertEquals("", dao.findConversation("pair:aya")?.lastText)
+    }
+
+    @Test
+    fun editingTheLastMessageRewritesTheThreadPreview() = runBlocking {
+        val dao = open().chatMessageDao()
+        dao.record(message("m1", text = "meeting at nine", at = 1L), "Aya", true)
+        assertEquals("meeting at nine", dao.findConversation("pair:aya")?.lastText)
+
+        dao.edit("m1", "meeting at ten", at = 2L)
+
+        assertEquals("meeting at ten", dao.findConversation("pair:aya")?.lastText)
+    }
+
+    @Test
     fun unreadIsOneWatermarkPerThread() = runBlocking {
         val dao = open().chatMessageDao()
         dao.record(message("m1", text = "one"), "Aya", countsAsUnread = true)

@@ -112,6 +112,9 @@ import com.pulsedrop.app.ui.screens.WebCallScreen
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import androidx.compose.ui.window.SecureFlagPolicy
+import androidx.fragment.app.FragmentActivity
+import com.pulsedrop.app.security.BiometricGate
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -153,6 +156,54 @@ fun MainScreen(viewModel: MainViewModel) {
 
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
+
+    // Opt-in app lock (Phase 3). Off by default; when on, changing the
+    // browser PIN or opening paired devices requires biometrics/device PIN.
+    val securityPrefs = remember {
+        context.getSharedPreferences("bylane_security", android.content.Context.MODE_PRIVATE)
+    }
+    var appLockEnabled by remember {
+        mutableStateOf(securityPrefs.getBoolean("appLockEnabled", false))
+    }
+    val gated: (String, () -> Unit) -> Unit = { what, action ->
+        val activity = context as? FragmentActivity
+        if (!appLockEnabled || activity == null) {
+            action()
+        } else {
+            BiometricGate.authenticate(
+                activity, lockEnabled = true,
+                title = "Confirm it's you", subtitle = what
+            ) { ok ->
+                if (ok) action()
+                else com.pulsedrop.app.ui.PulseEvents.post(
+                    "App lock: authentication needed — set up biometrics or a device PIN"
+                )
+            }
+        }
+    }
+    val setAppLock: (Boolean) -> Unit = { enable ->
+        val activity = context as? FragmentActivity
+        if (activity == null) {
+            com.pulsedrop.app.ui.PulseEvents.post("App lock is not available here")
+        } else {
+            // Prove authentication works before enabling, and require it to
+            // disable, so a borrowed unlocked phone cannot switch it off.
+            BiometricGate.authenticate(
+                activity, lockEnabled = true,
+                title = if (enable) "Turn on app lock" else "Turn off app lock",
+                subtitle = "Authenticate to ${if (enable) "enable" else "disable"} the lock"
+            ) { ok ->
+                if (ok) {
+                    appLockEnabled = enable
+                    securityPrefs.edit().putBoolean("appLockEnabled", enable).apply()
+                } else {
+                    com.pulsedrop.app.ui.PulseEvents.post(
+                        "App lock unchanged — authentication did not complete"
+                    )
+                }
+            }
+        }
+    }
 
     var selectedSection by rememberSaveable { mutableStateOf(PulseSection.HOME) }
     // The send selection lives here, not on the Send screen, so visiting Devices or Home
@@ -649,7 +700,7 @@ fun MainScreen(viewModel: MainViewModel) {
                                         context.startActivity(
                                             android.content.Intent(
                                                 android.content.Intent.ACTION_VIEW,
-                                                android.net.Uri.parse("https://github.com/bishnuneup4ne/pulsedrop/issues/new")
+                                                android.net.Uri.parse("https://github.com/bishnuneup4ne/bylane/issues/new")
                                             )
                                         )
                                     } catch (_: Exception) {
@@ -671,9 +722,17 @@ fun MainScreen(viewModel: MainViewModel) {
                         onAcceptUpload = { viewModel.acceptPendingUpload(it) },
                         onDeclineUpload = { viewModel.declinePendingUpload(it) },
                         onCheckUpdate = { viewModel.updateManager.check(auto = false) },
-                        onSetPinRequired = { viewModel.setPinRequired(it) },
-                        onRegeneratePin = { viewModel.regeneratePin() },
-                        onOpenDevices = { selectSection(PulseSection.DEVICES) },
+                        onSetPinRequired = { required ->
+                            gated("Change the browser PIN setting") { viewModel.setPinRequired(required) }
+                        },
+                        onRegeneratePin = {
+                            gated("Replace the browser PIN") { viewModel.regeneratePin() }
+                        },
+                        onOpenDevices = {
+                            gated("Open paired devices") { selectSection(PulseSection.DEVICES) }
+                        },
+                        appLockEnabled = appLockEnabled,
+                        onAppLockChange = setAppLock,
                         onOpenServer = { selectSection(PulseSection.HOME) }
                     )
 
@@ -1057,6 +1116,8 @@ fun MainScreen(viewModel: MainViewModel) {
     val pairInvite = incomingPairRequests.firstOrNull()
     if (pairInvite != null) {
         AlertDialog(
+            // Safety code on screen: no screenshots / recents thumbnail.
+            properties = DialogProperties(securePolicy = SecureFlagPolicy.SecureOn),
             onDismissRequest = { viewModel.declinePairing(pairInvite) },
             icon = {
                 Icon(

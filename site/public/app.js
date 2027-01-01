@@ -45,7 +45,7 @@
   function showCount(total, firstSeen) {
     countEl.textContent = total.toLocaleString();
     var since = longDate(firstSeen);
-    noteEl.textContent = pluralDevices(total) + " installed PulseDrop" +
+    noteEl.textContent = pluralDevices(total) + " installed ByLane" +
       (since ? ", counting since " + since + "." : ".");
     retryEl.hidden = true;
   }

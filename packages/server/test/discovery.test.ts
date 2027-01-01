@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   buildAnnouncement, buildQuery, parseDnsMessage, peersFromMessages,
-  encodeDnsName, decodeDnsName, BYLANE_SERVICE, DnsType,
+  encodeDnsName, decodeDnsName, BYLANE_SERVICE, DnsType, hostName,
 } from '../src/discovery.ts';
 
 test('announcement round-trips PTR/SRV/TXT/A into a peer', () => {
@@ -66,4 +66,18 @@ test('name codec rejects oversized labels', () => {
   assert.throws(() => encodeDnsName(`${'a'.repeat(64)}.local`), /label/);
   const { name } = decodeDnsName(encodeDnsName('a.b.local'), 0);
   assert.equal(name, 'a.b.local');
+});
+
+test('hostName slugifies linearly and resists adversarial aliases (ReDoS regression)', () => {
+  assert.equal(hostName('John Laptop'), 'john-laptop.local');
+  assert.equal(hostName('--Weird__Name--'), 'weird-name.local');
+  assert.equal(hostName('a--b'), 'a--b.local');
+  assert.equal(hostName('!!!'), 'bylane.local');
+  assert.equal(hostName(''), 'bylane.local');
+  // Adversarial: huge invalid/dash runs that made the old chained-regex
+  // version polynomial. Linear scan must finish effectively instantly.
+  const evil = `${'!'.repeat(200_000)}${'-'.repeat(200_000)}x${'-!'.repeat(100_000)}`;
+  const t0 = performance.now();
+  assert.equal(hostName(evil), 'x.local');
+  assert.ok(performance.now() - t0 < 1000, 'hostName must be linear-time');
 });
