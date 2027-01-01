@@ -110,7 +110,7 @@ class RealScreenshotTest {
                         TransferItem(
                             id = "t1", fileName = "photos.zip", fileSize = 48_000_000,
                             bytesTransferred = 29_760_000, speedBytesPerSec = 14_200_000,
-                            direction = TransferDirection.INCOMING, status = TransferStatus.ACTIVE,
+                            direction = TransferDirection.INCOMING, status = TransferStatus.IN_PROGRESS,
                             progress = 0.62f, remoteDevice = "Asha"
                         )
                     ),
