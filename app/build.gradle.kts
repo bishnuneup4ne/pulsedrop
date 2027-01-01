@@ -121,6 +121,8 @@ dependencies {
   // and the embedded server is the only way a PC reaches this phone.
   implementation(libs.bcpkix)
   implementation(libs.okhttp)
+  implementation(libs.conscrypt.android)
+  implementation(libs.androidx.biometric)
   implementation(libs.zxing.android.embedded)
   implementation(libs.zxing.core)
   testImplementation(libs.androidx.compose.ui.test.junit4)

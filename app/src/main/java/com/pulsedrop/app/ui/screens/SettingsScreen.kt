@@ -38,6 +38,7 @@ import com.pulsedrop.app.ui.components.PulseRow
 import com.pulsedrop.app.ui.components.PulseRowDivider
 import com.pulsedrop.app.ui.components.PulseRowGroup
 import com.pulsedrop.app.ui.components.PulseRowLabel
+import com.pulsedrop.app.ui.components.SecureWindowEffect
 import com.pulsedrop.app.ui.theme.LocalPulseColors
 import com.pulsedrop.app.ui.theme.PulseSpacing
 import com.pulsedrop.app.update.UpdateInfo
@@ -92,9 +93,14 @@ fun SettingsSheet(
     onRegeneratePin: () -> Unit,
     onOpenDevices: () -> Unit,
     onOpenServer: () -> Unit,
+    appLockEnabled: Boolean = false,
+    onAppLockChange: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val c = LocalPulseColors.current
+    // The current browser PIN is printed in a subtitle below; keep it out of
+    // screenshots and the recents thumbnail while this sheet is visible.
+    if (serverState.isPinRequired) SecureWindowEffect()
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -185,6 +191,23 @@ fun SettingsSheet(
                 subtitle = "Replaces the current browser code",
                 onClick = onRegeneratePin,
                 modifier = Modifier.testTag("settings_regenerate_pin")
+            )
+            PulseRowDivider(insetStart = 52)
+            PulseRow(
+                title = "App lock",
+                icon = Icons.Default.Security,
+                subtitle = if (appLockEnabled)
+                    "Biometrics or device PIN guard PIN changes and paired devices"
+                else "Off — anyone holding the unlocked phone can change security settings",
+                onClick = { onAppLockChange(!appLockEnabled) },
+                trailing = {
+                    RowSwitch(
+                        checked = appLockEnabled,
+                        label = "App lock",
+                        onCheckedChange = onAppLockChange
+                    )
+                },
+                modifier = Modifier.testTag("settings_app_lock")
             )
             PulseRowDivider(insetStart = 52)
             PulseRow(

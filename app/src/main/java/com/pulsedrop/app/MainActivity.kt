@@ -4,16 +4,17 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
-import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.fragment.app.FragmentActivity
 import com.pulsedrop.app.ui.MainScreen
 import com.pulsedrop.app.ui.MainViewModel
 import com.pulsedrop.app.ui.theme.PulseDropTheme
 
-class MainActivity : ComponentActivity() {
+// FragmentActivity (a ComponentActivity) because BiometricPrompt requires it.
+class MainActivity : FragmentActivity() {
 
     private val viewModel: MainViewModel by viewModels()
 
