@@ -196,41 +196,13 @@ tasks.withType<Test> {
   )
 }
 
-// CI diagnostics: surface the root-cause failure chain as a GitHub annotation so a
-// red run is diagnosable from the checks API without opening the job log.
+// CI diagnostics: full failure logging so a red run names the failing tests.
+// (No buildFinished listener: unsupported with configuration cache on Gradle 9.)
 tasks.withType<Test> {
   testLogging {
     events("failed")
     exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
     showCauses = true
     showStackTraces = true
-  }
-}
-@Suppress("DEPRECATION")
-gradle.buildFinished {
-  failure?.let { root ->
-    val chain = generateSequence(root) { it.cause }.take(6)
-      .joinToString(" <- ") { "${it.javaClass.simpleName}: ${it.message}" }
-    val escaped = chain.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A").take(4000)
-    println("::error title=Build failure::$escaped")
-    // List failing tests from the JUnit XML reports as annotations too.
-    val reports = fileTree(layout.buildDirectory.dir("test-results")) { include("**/TEST-*.xml") }
-    var shown = 0
-    reports.forEach { report ->
-      val text = report.readText()
-      Regex("<testcase name=\"([^\"]+)\" classname=\"([^\"]+)\"[^>]*>(.*?)</testcase>", RegexOption.DOT_MATCHES_ALL)
-        .findAll(text).forEach { tc ->
-          if (tc.groupValues[3].contains("<failure") || tc.groupValues[3].contains("<error")) {
-            if (shown < 30) {
-              val msg = Regex("message=\"([^\"]*)\"").find(tc.groupValues[3])?.groupValues?.get(1) ?: ""
-              val line = "${tc.groupValues[2]}.${tc.groupValues[1]}: $msg"
-                .replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A").take(900)
-              println("::error title=Failing test::$line")
-            }
-            shown++
-          }
-        }
-    }
-    if (shown > 0) println("::error title=Failing tests total::$shown")
   }
 }
