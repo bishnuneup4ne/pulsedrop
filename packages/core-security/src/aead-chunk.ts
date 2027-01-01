@@ -35,6 +35,10 @@ export interface ChunkHeader {
   chunkIndex: bigint;
   totalChunks: bigint;
   flags: number;
+  /** File within a multi-file transfer (0..254; 255 = text/control). Bound
+   *  into AAD + key derivation — without it, file 0 chunk 0 and file 1
+   *  chunk 0 share key+nonce (AES-GCM nonce reuse, reproduced in review). */
+  fileIndex?: number;
 }
 
 function checkHeader(h: ChunkHeader): SuiteSpec {
@@ -50,6 +54,10 @@ function checkHeader(h: ChunkHeader): SuiteSpec {
   }
   if (!Number.isInteger(h.flags) || h.flags < 0 || (h.flags & ~KNOWN_FLAGS) !== 0) {
     throw new RangeError('unknown flag bits set');
+  }
+  const fileIndex = h.fileIndex ?? 0;
+  if (!Number.isInteger(fileIndex) || fileIndex < 0 || fileIndex > 0xff) {
+    throw new RangeError('fileIndex must be 0..255');
   }
   return suite;
 }
@@ -77,7 +85,7 @@ export function buildAad(h: ChunkHeader): Buffer {
   aad.writeBigUInt64BE(h.chunkIndex, 26);   // 26..33
   aad.writeBigUInt64BE(h.totalChunks, 34);  // 34..41
   aad[42] = h.flags & 0xff;                 // 42
-  aad[43] = 0;                              // 43 reserved, must be zero
+  aad[43] = h.fileIndex ?? 0;               // 43 file index within transfer
   return aad;
 }
 
@@ -85,7 +93,7 @@ function transferKey(sessionKey: Buffer, h: ChunkHeader, suite: SuiteSpec): Buff
   if (sessionKey.length !== suite.keyLen) throw new RangeError('key length does not match suite');
   const info = Buffer.concat([
     Buffer.from('bylane-v2-transfer-key\0', 'ascii'),
-    Buffer.from([suite.id, h.direction === 'C2S' ? 1 : 2]),
+    Buffer.from([suite.id, h.direction === 'C2S' ? 1 : 2, h.fileIndex ?? 0]),
   ]);
   return Buffer.from(crypto.hkdfSync('sha256', sessionKey, h.transferId, info, suite.keyLen));
 }
