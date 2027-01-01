@@ -730,8 +730,6 @@ fun MainScreen(viewModel: MainViewModel) {
                             HelpScreen(
                                 receiveDir = viewModel.receiveDir,
                                 onOpenHotspotGuide = { guideOpen = true },
-                                onOpenRooms = { selectSection(LaneSection.MESSAGES) },
-                        onOpenClipboard = { selectSection(LaneSection.MESSAGES) },
                         onOpenNotifications = { selectSection(LaneSection.NOTIFICATIONS) },
                                 onOpenGithubIssues = {
                                     try {
