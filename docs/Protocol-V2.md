@@ -1,4 +1,4 @@
-# PulseDrop Protocol v2
+# ByLane Protocol v2
 
 How v2.0 adds capabilities without breaking phones that still run v1.7. The v1 wire stays
 readable by every build that ever shipped, so this is an **additive** spec: nothing here
@@ -137,7 +137,7 @@ hears "make a keyframe".
 | v2 phone ↔ v2 phone, group call | unchanged | n/a | type 6 JPEG always; type 10 is never sent |
 | mixed-version conference | host runs lowest common format (JPEG 720p) with a UI warning | — | never transcode at the host |
 
-Proof strings `pulsedrop-upload-v1` / `pulsedrop-relay-v1`, the KDF v1 derivation,
+Proof strings `bylane-upload-v1` / `bylane-relay-v1`, the KDF v1 derivation,
 pairId/deviceId/safety-code formulas and every `/api/*` path are **frozen**.
 
 KDF choice is the one place a version string is load-bearing rather than advisory: the

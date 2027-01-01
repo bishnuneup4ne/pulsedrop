@@ -33,20 +33,20 @@ Full guides live in [`docs/`](docs/Home.md):
 | Screen | Purpose |
 | --- | --- |
 | **Server** | Starts the LAN server (NanoHTTPD on port 8080) as a foreground service, shows the URL and a QR code to open it, and gates every browser client behind a 4-digit PIN. |
-| **Radar** | Discovers other PulseDrop devices and web clients on the local subnet, and pairs two phones with an ECDH key exchange plus a displayed safety code. |
+| **Radar** | Discovers other ByLane devices and web clients on the local subnet, and pairs two phones with an ECDH key exchange plus a displayed safety code. |
 | **Chat** | Threads with the paired device or browser clients: text, typing indicators, file attachments, voice calls, and screen sharing. |
 | **History** | Room-backed log of every send and receive, filterable by direction. |
 | **Hotspot** | Step-by-step setup for when there is no Wi-Fi — host a hotspot on the phone and let the other device join it. |
 
-Files shared from any app land in `WebDrop_Received/` in the app's external storage; PulseDrop
+Files shared from any app land in `WebDrop_Received/` in the app's external storage; ByLane
 also appears in the system share sheet (`SEND` / `SEND_MULTIPLE`).
 
 ## Keeping up to date
 
 The Server screen shows the current version and a **Check for updates** button, and every app
-launch quietly asks GitHub for a newer release. When one exists, PulseDrop downloads the APK
+launch quietly asks GitHub for a newer release. When one exists, ByLane downloads the APK
 in-app and hands it to the system installer — no browser trip and no hunting for the file.
-The first time, Android asks you to allow PulseDrop to install apps; tap **Install** again
+The first time, Android asks you to allow ByLane to install apps; tap **Install** again
 after granting it.
 
 ## Requirements
@@ -107,14 +107,14 @@ Reports for recent published releases:
 automatically and posts the permalink as an issue — set the `VT_API_KEY` repository secret
 (free at VirusTotal → personal API key) to enable it. Without a key the workflow skips quietly.
 
-If installation reports "App not installed", an older PulseDrop signed with a different key is
+If installation reports "App not installed", an older ByLane signed with a different key is
 on the device — uninstall it first; Android cannot update across signing keys.
 
 ## Architecture
 
 ```
-app/src/main/java/com/pulsedrop/app/
-  server/     PulseDropServer (NanoHTTPD request routing), ServerService (foreground
+app/src/main/java/com/bylane/app/
+  server/     ByLaneServer (NanoHTTPD request routing), ServerService (foreground
               service + notification), WebClientHtml (the browser UI, served inline)
   security/   Crypto (EC P-256 identity -> ECDH -> AES-256-GCM), PairManager (pairing state)
   call/       CallEngine (invite/ring/accept + media frames), ProjectionCaptureService
@@ -167,7 +167,7 @@ POST /api/webcall/up        browser media uplink (batched frames)
   Both devices derive the same key, and both show a safety code from the first four hash bytes
   — compare them out of band to detect an interception.
 - **Upload proof:** a paired browser upload carries an AES-GCM blob over
-  `pulsedrop-upload-v1|pairId|contentLength|issuedAt|nonce`. The server checks the key holder,
+  `bylane-upload-v1|pairId|contentLength|issuedAt|nonce`. The server checks the key holder,
   the multipart body length, a 120 s TTL, and rejects a replayed nonce.
 - **Backups:** `backup_rules.xml` and `data_extraction_rules.xml` exclude the E2E identity key,
   the pairing store and the PIN, so the pairing secret does not migrate through cloud backup or
@@ -195,11 +195,11 @@ rest of the project — the PolyForm Noncommercial License 1.0.0.
 
 ## License
 
-Copyright (c) 2026 The PulseDrop authors
+Copyright (c) 2026 The ByLane authors
 
-PulseDrop is licensed under the [PolyForm Noncommercial License 1.0.0](LICENSE). In plain
+ByLane is licensed under the [PolyForm Noncommercial License 1.0.0](LICENSE). In plain
 terms: you may read it, run it, change it, build your own version and share it with anyone —
-as long as none of that is commercial. Selling PulseDrop, a build of it, or a hosted service
+as long as none of that is commercial. Selling ByLane, a build of it, or a hosted service
 running it for pay is not allowed without a separate agreement from the authors.
 
 Every copy you distribute has to carry the licence text and this notice:
@@ -212,7 +212,7 @@ This is not an open-source licence in the OSI sense — it restricts commercial 
 
 ### Third-party terms that travel with the app
 
-The licence above covers PulseDrop's own source. Bundled components keep their own terms and
+The licence above covers ByLane's own source. Bundled components keep their own terms and
 are **not** relicensed:
 
 | Component | Licence | Where it sits |
@@ -228,5 +228,5 @@ are **not** relicensed:
 
 The OFL is viral in one specific way worth knowing: the font files themselves may be sold or
 used commercially by anyone, but only as fonts — you cannot take them out of the app and
-relicense them, and any modified font must be renamed. If you fork PulseDrop for a commercial
+relicense them, and any modified font must be renamed. If you fork ByLane for a commercial
 product, drop the Google Sans assets and swap in another family.

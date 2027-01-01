@@ -355,3 +355,73 @@ test('transcript hash: suite byte validated, identity binding matters', () => {
   });
   assert.ok(!base.equals(bound));
 });
+
+test('FS guard: space-prefixed dot segments cannot become dotfiles', async () => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'bylane-fs3-'));
+  try {
+    await assert.rejects(() => resolveSafeDestination(root, ' .git/config'), /TRAVERSAL/);
+    await assert.rejects(() => resolveSafeDestination(root, 'a/ .ssh/key'), /TRAVERSAL/);
+    assert.ok(!sanitizeFileName(' .hidden').name.startsWith('.'));
+    assert.ok(!sanitizeFileName('...hidden').name.startsWith('.'));
+    // Depth cap: no thousand-level directory creation at commit time.
+    await assert.rejects(
+      () => resolveSafeDestination(root, Array(40).fill('d').join('/') + '/f.txt'),
+      /TRAVERSAL/);
+  } finally { await fs.rm(root, { recursive: true, force: true }); }
+});
+
+test('disguised executable: trailing dot/space cannot hide the extension', () => {
+  const mz = Buffer.from([0x4d, 0x5a, 0, 0]);
+  assert.ok(detectDisguisedExecutable('invoice.pdf ', mz));
+  assert.ok(detectDisguisedExecutable('invoice.pdf.', mz));
+  assert.ok(detectDisguisedExecutable('invoice.pdf. .', mz));
+  assert.ok(!detectDisguisedExecutable('invoice.pdf ', Buffer.from('%PDF-1.7')));
+});
+
+test('isLanIp: expanded loopback and mapped forms', () => {
+  assert.ok(isLanIp('0:0:0:0:0:0:0:1'));
+  assert.ok(isLanIp('::ffff:192.168.1.1'));
+  assert.ok(isLanIp('::ffff:c0a8:0101'));
+  assert.ok(isLanIp('0:0:0:0:0:ffff:c0a8:0101'));
+  assert.ok(isLanIp('fe80::1%eth0'));
+  assert.ok(!isLanIp('::ffff:8.8.8.8'));
+  assert.ok(!isLanIp('2606:4700:4700::1111'));
+  assert.ok(!isLanIp('not-an-ip'));
+});
+
+test('audit: append after close rejected; malformed entries fail verify/recover', async () => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'bylane-audit2-'));
+  try {
+    const file = path.join(dir, 'a.jsonl');
+    const chain = new AuditChain(file, crypto.randomBytes(32));
+    await chain.ready();
+    await chain.append('PAIR_OK', 'x');
+    chain.close();
+    await assert.rejects(() => chain.append('PAIR_OK', 'y'), /closed/);
+
+    const nullFile = path.join(dir, 'null.jsonl');
+    await fs.writeFile(nullFile, 'null\n');
+    const nullChain = new AuditChain(nullFile, crypto.randomBytes(32));
+    await assert.rejects(() => nullChain.ready(), /malformed/);
+    const verdict = await nullChain.verify().catch(() => undefined);
+    assert.ok(verdict === undefined || verdict.valid === false);
+    nullChain.close();
+  } finally { await fs.rm(dir, { recursive: true, force: true }); }
+});
+
+test('PIN guard: wipe cannot be undone by queued rotate; queue is bounded', async () => {
+  const guard = new PairingAuthGuard();
+  const creds = await guard.ready();
+  const queued = guard.rotate();
+  guard.wipe();
+  await assert.rejects(queued, /PAIRING_EXPIRED/);
+  await assert.rejects(() => guard.verifyPin('127.0.0.1', creds.pin), /PAIRING_EXPIRED/);
+
+  const guard2 = new PairingAuthGuard();
+  await guard2.ready();
+  const attempts = Array.from({ length: 80 }, () => guard2.verifyPin('10.0.0.9', '000000'));
+  const settled = await Promise.allSettled(attempts);
+  assert.ok(settled.some((r) => r.status === 'rejected'
+    && String(r.reason).includes('RATE_LIMITED')));
+  guard2.wipe();
+});

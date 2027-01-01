@@ -66,7 +66,7 @@ body:
   - type: input
     id: version
     attributes:
-      label: PulseDrop version
+      label: ByLane version
       description: The `versionName` you built from in app/build.gradle.kts, or the commit SHA
       placeholder: "1.0 (a1b2c3d)"
     validations:
@@ -84,7 +84,7 @@ body:
       label: Relevant log output
       description: >-
         Paste `adb logcat -v brief -d | tail -n 200` around the failure, or a full crash trace.
-        PulseDrop does not tag its own logs, so the useful lines are usually system-level ones.
+        ByLane does not tag its own logs, so the useful lines are usually system-level ones.
         This is auto-formatted.
       render: shell
 

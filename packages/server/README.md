@@ -24,5 +24,11 @@ Transfers are refused until both sides confirm the SAS. Files land in
 `inboxDir` only after AEAD chunk verification and whole-file SHA-256;
 conflicts auto-rename (`file (1).ext`), never overwrite.
 
+Project sync (`SyncHost`/`SyncJoiner` in `src/sync.ts`) mirrors a
+working tree between PCs over the same authenticated session, with
+presence, soft file claims and an activity feed for simultaneous
+human/agent work. See `../../docs/Project-Sync.md`.
+
 Run tests: `npm test` (integration tests spin up a real server on
-loopback and transfer real encrypted chunks).
+loopback and transfer real encrypted chunks; sync tests run two nodes
+in temp dirs).

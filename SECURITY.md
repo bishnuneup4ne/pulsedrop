@@ -10,7 +10,7 @@
 
 ## What this project considers a vulnerability
 
-PulseDrop is a local-network tool. Its threat model is a network you control (your own Wi-Fi or
+ByLane is a local-network tool. Its threat model is a network you control (your own Wi-Fi or
 your own hotspot), not an adversary on-path. Some consequences of that model are documented
 behaviour, not bugs, and reports matching them will be closed as `not-a-security-issue`:
 
@@ -23,7 +23,7 @@ behaviour, not bugs, and reports matching them will be closed as `not-a-security
   keyspace with an 8-attempt / 60 s escalating lockout per client IP is the intended trade-off
   for a human-memorable code. Note that the lockout is per source IP, so an attacker with many
   addresses gets more attempts; that limitation is known and stated.
-- **Files received from a browser are trusted as files.** PulseDrop does not sandbox or scan
+- **Files received from a browser are trusted as files.** ByLane does not sandbox or scan
   downloaded content, and never opens it automatically.
 
 Real findings worth reporting:
@@ -33,7 +33,7 @@ Real findings worth reporting:
   from `WebDrop_Received/`).
 - Pairing that completes without both sides deriving the same key, a safety code that does not
   actually bind the exchanged key, or an AES-GCM nonce reuse.
-- The upload proof (`pulsedrop-upload-v1`) accepted with the wrong key, for a different
+- The upload proof (`bylane-upload-v1`) accepted with the wrong key, for a different
   `contentLength`, after its TTL, or with a replayed nonce.
 - A PIN check that can be bypassed, or a session token that survives a PIN change or server
   restart and keeps working.
@@ -52,7 +52,7 @@ before describing the problem in plain view.
 
 Include, in whatever form is easiest:
 
-1. PulseDrop version (`versionName` in `app/build.gradle.kts`, or the APK build) and Android
+1. ByLane version (`versionName` in `app/build.gradle.kts`, or the APK build) and Android
    version.
 2. Whether the issue is on the phone side, the browser side, or the pairing/call protocol.
 3. A description of the reachable effect, and steps or a script to reproduce it. A short Python

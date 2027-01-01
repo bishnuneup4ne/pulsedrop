@@ -60,6 +60,8 @@ export class PairingAuthGuard {
   #onRotate?: PairingAuthOptions['onRotate'];
   #now: () => number;
   #queue: Promise<unknown> = Promise.resolve();
+  #pending = 0;
+  #wiped = false;
   #ready: Promise<PairingCredentials>;
 
   constructor(options: PairingAuthOptions = {}) {
@@ -78,9 +80,22 @@ export class PairingAuthGuard {
   get expiresAt(): number { return this.#expiresAt; }
 
   #enqueue<T>(fn: () => Promise<T>): Promise<T> {
-    const result = this.#queue.then(fn, fn);
+    // Bound the queue: operations are serialised (scrypt for verifyPin),
+    // so a guess flood must not accumulate unbounded pending work or
+    // starve legitimate pairing behind thousands of queued attempts.
+    if (this.#pending >= 64) {
+      return Promise.reject(new Error('RATE_LIMITED:5'));
+    }
+    this.#pending++;
+    const guarded = async (): Promise<T> => {
+      // A rotate/verify queued before wipe() must not resurrect
+      // credentials after the host shut the guard down.
+      if (this.#wiped) throw new Error('PAIRING_EXPIRED');
+      return fn();
+    };
+    const result = this.#queue.then(guarded, guarded);
     this.#queue = result.catch(() => undefined);
-    return result;
+    return result.finally(() => { this.#pending--; });
   }
 
   rotate(reason: 'manual' | 'global-lockout' = 'manual'): Promise<PairingCredentials> {
@@ -133,6 +148,18 @@ export class PairingAuthGuard {
       rec.lockedUntil = this.#now() + (BACKOFF_MS[step] as number);
     }
     this.#ipLocks.set(ip, rec);
+    // Bound lock-table growth from many source addresses: drop records
+    // that are neither locked nor near lockout, then oldest first.
+    if (this.#ipLocks.size > 1024) {
+      for (const [key, value] of this.#ipLocks) {
+        if (this.#ipLocks.size <= 1024) break;
+        if (key !== ip && this.#now() >= value.lockedUntil) this.#ipLocks.delete(key);
+      }
+      for (const key of this.#ipLocks.keys()) {
+        if (this.#ipLocks.size <= 1024) break;
+        if (key !== ip) this.#ipLocks.delete(key);
+      }
+    }
   }
 
   #recordSuccess(ip: string): void {
@@ -185,6 +212,7 @@ export class PairingAuthGuard {
   }
 
   wipe(): void {
+    this.#wiped = true;
     this.#pinPlain = ''; this.#ticketPlain = '';
     this.#pinHash.fill(0); this.#qrTokenHash.fill(0); this.#salt.fill(0);
     this.#expiresAt = 0; this.#ipLocks.clear();

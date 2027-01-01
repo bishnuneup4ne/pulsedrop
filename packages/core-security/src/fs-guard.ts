@@ -30,8 +30,16 @@ export function sanitizeFileName(rawName: string): { name: string; spoofFlag: bo
   const hadBidiOrCtrl = BAD_CHARS.test(decoded);
   BAD_CHARS.lastIndex = 0;
   let cleaned = path.basename(decoded.replaceAll('\\', '/')).replace(BAD_CHARS, '_').trim();
-  cleaned = cleaned.replace(/[. ]+$/, '');
-  if (!cleaned || cleaned === '.' || cleaned === '..') {
+  // Linear scans, not /[. ]+$/ (polynomial on long dot/space runs).
+  // Leading dots are stripped too: ' .hidden' must not sanitize into a
+  // dotfile that slips past resolveSafeDestination's dot-segment check.
+  let end = cleaned.length;
+  while (end > 0 && (cleaned[end - 1] === '.' || cleaned[end - 1] === ' ')) end--;
+  cleaned = cleaned.slice(0, end);
+  let start = 0;
+  while (start < cleaned.length && cleaned[start] === '.') start++;
+  cleaned = cleaned.slice(start).trim();
+  if (!cleaned) {
     cleaned = `file-${crypto.randomBytes(4).toString('hex')}`;
   }
   if (WIN_RESERVED.test(cleaned)) cleaned = `_${cleaned}`;
@@ -54,12 +62,20 @@ export async function resolveSafeDestination(rootDir: string, relativePath: stri
   if (path.isAbsolute(relativePath) || /^[a-zA-Z]:/.test(relativePath)) {
     throw new Error('PATH_TRAVERSAL_REJECTED');
   }
+  if (relativePath.length > 4096) throw new Error('PATH_TRAVERSAL_REJECTED');
   const realRoot = await fs.realpath(rootDir);
   const parts = relativePath.replaceAll('\\', '/').split('/').filter(Boolean);
-  if (parts.length === 0 || parts.some((p) => p === '..' || p === '.' || p.startsWith('.'))) {
+  // Trim before the dot check: ' .git' sanitizes to '.git' if only the
+  // raw prefix is examined. Depth is capped so a manifest cannot create
+  // thousands of nested directories at commit time.
+  if (parts.length === 0 || parts.length > 32
+    || parts.some((p) => p.trimStart().startsWith('.'))) {
     throw new Error('PATH_TRAVERSAL_REJECTED');
   }
   const sanitizedParts = parts.map((p) => sanitizeFileName(p).name);
+  if (sanitizedParts.some((p) => p.startsWith('.'))) {
+    throw new Error('PATH_TRAVERSAL_REJECTED');
+  }
   const candidate = path.resolve(realRoot, ...sanitizedParts);
   const rel = path.relative(realRoot, candidate);
   if (!rel || rel.startsWith('..' + path.sep) || rel === '..' || path.isAbsolute(rel)) {
@@ -85,7 +101,10 @@ export async function resolveSafeDestination(rootDir: string, relativePath: stri
 }
 
 export function detectDisguisedExecutable(fileName: string, headBytes: Buffer): boolean {
-  const ext = path.extname(fileName).toLowerCase();
+  // Judge the name as it will land on disk: sanitization strips trailing
+  // dots/spaces, so 'x.pdf ' and 'x.pdf.' both become 'x.pdf' — checking
+  // the raw extension would let an MZ payload through unflagged.
+  const ext = path.extname(sanitizeFileName(fileName).name).toLowerCase();
   if (!DOC_OR_MEDIA_EXTS.has(ext) || headBytes.length < 2) return false;
   const isMz = headBytes[0] === 0x4d && headBytes[1] === 0x5a;
   if (headBytes.length < 4) return isMz;
@@ -123,27 +142,54 @@ export async function commitStagedFile(stagePath: string, finalPath: string): Pr
   // (0600 from creation, no symlink following, no world-readable window),
   // then link it into place.
   const tmp = `${finalPath}.part-${crypto.randomBytes(6).toString('hex')}`;
-  const src = await fs.open(stagePath, 'r');
   try {
-    const dst = await fs.open(tmp, 'wx', 0o600);
+    const src = await fs.open(stagePath, 'r');
     try {
-      const buf = Buffer.alloc(1024 * 1024);
-      let pos = 0;
-      for (;;) {
-        const { bytesRead } = await src.read(buf, 0, buf.length, pos);
-        if (bytesRead === 0) break;
-        await dst.write(buf, 0, bytesRead, pos);
-        pos += bytesRead;
-      }
-      await dst.sync();
-    } finally { await dst.close(); }
-  } finally { await src.close(); }
+      const dst = await fs.open(tmp, 'wx', 0o600);
+      try {
+        const buf = Buffer.alloc(1024 * 1024);
+        let pos = 0;
+        for (;;) {
+          const { bytesRead } = await src.read(buf, 0, buf.length, pos);
+          if (bytesRead === 0) break;
+          await dst.write(buf, 0, bytesRead, pos);
+          pos += bytesRead;
+        }
+        await dst.sync();
+      } finally { await dst.close(); }
+    } finally { await src.close(); }
+  } catch (err) {
+    await fs.unlink(tmp).catch(() => undefined); // never leave a partial copy
+    throw err;
+  }
   try {
     await fs.link(tmp, finalPath);
   } catch (err) {
+    const code = (err as NodeJS.ErrnoException).code;
+    if (code === 'EEXIST') {
+      await fs.unlink(tmp).catch(() => undefined);
+      throw new Error('DESTINATION_EXISTS');
+    }
+    if (code !== 'EPERM' && code !== 'EXDEV' && code !== 'ENOTSUP') {
+      await fs.unlink(tmp).catch(() => undefined);
+      throw err;
+    }
+    // Filesystem without hardlinks (FAT/exFAT inbox): rename into place,
+    // refusing if the destination appeared in the meantime. The check and
+    // rename are not atomic, but this only runs where link(2) is
+    // unavailable and the alternative is failing every commit.
+    try { await fs.lstat(finalPath); }
+    catch (statErr) {
+      if ((statErr as NodeJS.ErrnoException).code !== 'ENOENT') {
+        await fs.unlink(tmp).catch(() => undefined);
+        throw statErr;
+      }
+      await fs.rename(tmp, finalPath);
+      await fs.unlink(stagePath);
+      return;
+    }
     await fs.unlink(tmp).catch(() => undefined);
-    if ((err as NodeJS.ErrnoException).code === 'EEXIST') throw new Error('DESTINATION_EXISTS');
-    throw err;
+    throw new Error('DESTINATION_EXISTS');
   }
   await fs.unlink(tmp);
   await fs.unlink(stagePath);

@@ -97,3 +97,55 @@ test('worker handler keeps keys inside and seals/opens', () => {
     plaintext: new Uint8Array(1),
   }), /decapsulate first/);
 });
+
+test('AEAD header validation mirrors core (no epoch/fileIndex/suite aliasing)', () => {
+  const key = new Uint8Array(32).fill(7);
+  const base = {
+    suiteId: 1 as const, direction: 'C2S' as const,
+    transferId: new Uint8Array(16).fill(3), epoch: 0,
+    chunkIndex: 0n, totalChunks: 1n, flags: 1, fileIndex: 0,
+  };
+  const pt = new TextEncoder().encode('hello');
+  assert.ok(web.encryptChunk(key, base, pt).length > pt.length);
+  // Each of these previously truncated into an identical frame (nonce reuse).
+  assert.throws(() => web.encryptChunk(key, { ...base, epoch: 0x1000000 }, pt), RangeError);
+  assert.throws(() => web.encryptChunk(key, { ...base, fileIndex: 256 }, pt), RangeError);
+  assert.throws(() => web.encryptChunk(key, { ...base, suiteId: 3 as never }, pt), RangeError);
+  assert.throws(() => web.encryptChunk(key, { ...base, flags: 0x40 }, pt), RangeError);
+  assert.throws(() => web.encryptChunk(key, { ...base, chunkIndex: 1n }, pt), RangeError);
+  assert.throws(() => web.encryptChunk(key,
+    { ...base, transferId: new Uint8Array(20) }, pt), RangeError);
+  assert.throws(() => web.deriveSessionKeys(new Uint8Array(16), new Uint8Array(32)), RangeError);
+});
+
+test('worker refuses to re-seal a chunk (nonce reuse) and validates suite', () => {
+  const kp = handleWorkerMessage({ id: 1, type: 'keygen' }) as { pk: Uint8Array };
+  assert.equal(kp.pk.length, 1216);
+  // Encapsulate to the worker pk with core, then decapsulate in worker.
+  const { ct } = core.xwingEncapsulate(Buffer.from(kp.pk));
+  const responder = core.generateXWingKeyPair();
+  assert.throws(() => handleWorkerMessage({
+    id: 2, type: 'decapsulate', ct: new Uint8Array(ct),
+    transcript: { suiteId: 3, responderPk: new Uint8Array(responder.pk) },
+  }), /suiteId/);
+  const dec = handleWorkerMessage({
+    id: 3, type: 'decapsulate', ct: new Uint8Array(ct),
+    transcript: { suiteId: 1, responderPk: new Uint8Array(responder.pk) },
+  }) as { sasPhrase: string };
+  assert.match(dec.sasPhrase, /^[a-z]+-[a-z]+-[a-z]+$/);
+  const header = {
+    direction: 'C2S', transferId: new Uint8Array(16).fill(9), epoch: 0,
+    chunkIndex: 0n, totalChunks: 2n, flags: 0, fileIndex: 0,
+  };
+  const sealed = handleWorkerMessage({
+    id: 4, type: 'seal', header, plaintext: new TextEncoder().encode('one'),
+  }) as { frame: Uint8Array };
+  assert.ok(sealed.frame.length > 3);
+  assert.throws(() => handleWorkerMessage({
+    id: 5, type: 'seal', header, plaintext: new TextEncoder().encode('two'),
+  }), /nonce reuse/);
+  handleWorkerMessage({ id: 6, type: 'wipe' });
+  assert.throws(() => handleWorkerMessage({
+    id: 7, type: 'seal', header, plaintext: new TextEncoder().encode('x'),
+  }), /decapsulate first/);
+});

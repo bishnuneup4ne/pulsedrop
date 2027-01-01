@@ -71,6 +71,7 @@ export function decodeDnsName(buf: Buffer, offset: number): { name: string; next
   let pos = offset;
   let next = -1;
   let jumps = 0;
+  let totalLen = 1; // root terminator
   for (;;) {
     if (pos >= buf.length) throw new Error('truncated DNS name');
     const len = buf[pos] as number;
@@ -88,6 +89,10 @@ export function decodeDnsName(buf: Buffer, offset: number): { name: string; next
     }
     if ((len & 0xc0) !== 0) throw new Error('invalid DNS label type');
     if (pos + 1 + len > buf.length) throw new Error('truncated DNS label');
+    // Bound total name size: compression jumps could otherwise stitch
+    // many labels out of one packet into an unbounded string.
+    totalLen += len + 1;
+    if (totalLen > 255) throw new Error('DNS name too long');
     labels.push(buf.subarray(pos + 1, pos + 1 + len).toString('utf8'));
     pos += 1 + len;
   }
@@ -112,35 +117,40 @@ export interface AnnounceOptions {
   ttl?: number;
 }
 
+/** Truncate to at most `maxBytes` UTF-8 bytes without splitting a code point. */
+function truncateLabel(label: string, maxBytes = 63): string {
+  if (Buffer.byteLength(label, 'utf8') <= maxBytes) return label;
+  let out = '';
+  for (const ch of label) {
+    if (Buffer.byteLength(out + ch, 'utf8') > maxBytes) break;
+    out += ch;
+  }
+  return out;
+}
+
 export function instanceName(alias: string): string {
-  const label = alias.replace(/\./g, ' ').trim() || 'ByLane';
+  // A label over 63 bytes makes encodeDnsName throw and kills the whole
+  // announcement; a long alias must degrade to a truncated label instead.
+  const label = truncateLabel(alias.replace(/\./g, ' ').trim()) || 'ByLane';
   return `${label}.${BYLANE_SERVICE}`;
 }
 
 export function hostName(alias: string): string {
-  // Linear-time slugify (no regex): alias is peer-controlled input, and the
-  // previous chained replaces were flagged polynomial-ReDoS by CodeQL.
-  // Semantics preserved: lowercase, runs of non-[a-z0-9-] collapse to one
-  // '-', leading/trailing '-' stripped, empty falls back to 'bylane'.
-  const chars: string[] = [];
-  let inInvalidRun = false;
+  // Linear scan. The previous /^-+|-+$/ strip is polynomial on inputs
+  // like 'a' + '-'.repeat(60000) + 'b' (CodeQL js/polynomial-redos,
+  // measured ~5s at 60k dashes); alias length is caller-controlled.
+  let label = '';
+  let pendingDash = false;
   for (const ch of alias.toLowerCase()) {
-    const ok = (ch >= 'a' && ch <= 'z') || (ch >= '0' && ch <= '9') || ch === '-';
-    if (ok) {
-      chars.push(ch);
-      inInvalidRun = false;
-    } else if (!inInvalidRun) {
-      chars.push('-');
-      inInvalidRun = true;
+    if ((ch >= 'a' && ch <= 'z') || (ch >= '0' && ch <= '9')) {
+      if (pendingDash && label) label += '-';
+      pendingDash = false;
+      label += ch;
+    } else {
+      pendingDash = true;
     }
   }
-  const slug = chars.join('');
-  let start = 0;
-  let end = slug.length;
-  while (start < end && slug[start] === '-') start++;
-  while (end > start && slug[end - 1] === '-') end--;
-  const label = slug.slice(start, end);
-  return `${label || 'bylane'}.local`;
+  return `${truncateLabel(label) || 'bylane'}.local`;
 }
 
 export function firstLanAddress(): string | undefined {
@@ -154,6 +164,9 @@ export function firstLanAddress(): string | undefined {
 
 /** Build an mDNS response announcing this peer (PTR+SRV+TXT+A). */
 export function buildAnnouncement(opts: AnnounceOptions): Buffer {
+  if (!Number.isInteger(opts.port) || opts.port < 1 || opts.port > 65535) {
+    throw new RangeError('port must be 1..65535');
+  }
   const ttl = opts.ttl ?? 120;
   const instance = instanceName(opts.alias);
   const host = hostName(opts.alias);
@@ -278,37 +291,47 @@ export function peersFromMessages(messages: DnsMessage[]): PeerInfo[] {
   const srv = new Map<string, NonNullable<DnsRecord['srv']>>();
   const txt = new Map<string, Record<string, string>>();
   const addrs = new Map<string, string>();
+  // DNS names are case-insensitive: a peer announcing
+  // '_ByLane._TCP.local' or with differently-cased SRV/TXT/A owners must
+  // still aggregate. Keys are lower-cased; display names keep their case.
+  const display = new Map<string, string>();
   for (const msg of messages) {
     for (const rec of [...msg.answers, ...msg.additionals]) {
-      if (rec.type === DnsType.PTR && rec.name === BYLANE_SERVICE && rec.ptr) {
-        instances.add(rec.ptr);
+      const nameKey = rec.name.toLowerCase();
+      if (rec.type === DnsType.PTR && nameKey === BYLANE_SERVICE && rec.ptr) {
+        instances.add(rec.ptr.toLowerCase());
+        display.set(rec.ptr.toLowerCase(), rec.ptr);
       } else if (rec.type === DnsType.SRV && rec.srv) {
-        srv.set(rec.name, rec.srv);
-        if (rec.name.endsWith(`.${BYLANE_SERVICE}`)) instances.add(rec.name);
+        srv.set(nameKey, rec.srv);
+        if (nameKey.endsWith(`.${BYLANE_SERVICE}`)) {
+          instances.add(nameKey);
+          if (!display.has(nameKey)) display.set(nameKey, rec.name);
+        }
       } else if (rec.type === DnsType.TXT && rec.txt) {
-        const map: Record<string, string> = {};
+        const map: Record<string, string> = Object.create(null) as Record<string, string>;
         for (const entry of rec.txt) {
           const eq = entry.indexOf('=');
           if (eq > 0) map[entry.slice(0, eq)] = entry.slice(eq + 1);
           else map[entry] = '';
         }
-        txt.set(rec.name, map);
+        txt.set(nameKey, map);
       } else if (rec.type === DnsType.A && rec.address) {
-        addrs.set(rec.name, rec.address);
+        addrs.set(nameKey, rec.address);
       }
     }
   }
   const peers: PeerInfo[] = [];
-  for (const instance of instances) {
-    const s = srv.get(instance);
+  for (const key of instances) {
+    const s = srv.get(key);
     if (!s) continue;
+    const instance = display.get(key) ?? key;
     peers.push({
       instance,
-      alias: instance.slice(0, -(`.${BYLANE_SERVICE}`).length),
+      alias: instance.slice(0, instance.length - BYLANE_SERVICE.length - 1),
       host: s.target,
       port: s.port,
-      address: addrs.get(s.target),
-      txt: txt.get(instance) ?? {},
+      address: addrs.get(s.target.toLowerCase()),
+      txt: txt.get(key) ?? {},
     });
   }
   return peers.sort((a, b) => a.alias.localeCompare(b.alias));
@@ -340,6 +363,9 @@ export async function announcePeer(opts: AnnounceOptions): Promise<Announcer> {
   socket.on('message', (msg, rinfo) => {
     try {
       const parsed = parseDnsMessage(msg);
+      // Never answer a response packet: a crafted QR=1 packet carrying a
+      // question would otherwise turn announcers into reflectors.
+      if (parsed.flags & 0x8000) return;
       const wants = parsed.questions.some(
         (q) => q.name === BYLANE_SERVICE && (q.type === DnsType.PTR || q.type === 255));
       if (wants) send(rinfo.address, rinfo.port);
@@ -355,6 +381,8 @@ export async function announcePeer(opts: AnnounceOptions): Promise<Announcer> {
 
 /** Query the LAN for ByLane peers for `timeoutMs`. Never throws. */
 export async function discoverPeers(timeoutMs = 2000): Promise<PeerInfo[]> {
+  const waitMs = Number.isFinite(timeoutMs)
+    ? Math.min(Math.max(timeoutMs, 0), 60_000) : 2000;
   const messages: DnsMessage[] = [];
   const socket = dgram.createSocket({ type: 'udp4', reuseAddr: true });
   try {
@@ -363,6 +391,9 @@ export async function discoverPeers(timeoutMs = 2000): Promise<PeerInfo[]> {
       socket.bind(0, () => resolve());
     });
     socket.on('message', (msg) => {
+      // Cap retained packets: a UDP flood during the listen window must
+      // not grow memory without bound. Real LANs have few peers.
+      if (messages.length >= 512 || msg.length > 16384) return;
       try { messages.push(parseDnsMessage(msg)); } catch { /* ignore */ }
     });
     socket.on('error', () => undefined);
@@ -370,7 +401,7 @@ export async function discoverPeers(timeoutMs = 2000): Promise<PeerInfo[]> {
     await new Promise<void>((resolve) => {
       socket.send(query, MDNS_PORT, MDNS_ADDR, () => resolve());
     });
-    await new Promise((resolve) => setTimeout(resolve, timeoutMs));
+    await new Promise((resolve) => setTimeout(resolve, waitMs));
   } catch {
     return [];
   } finally {

@@ -24,7 +24,7 @@ not stale. Findings the PRD asserted were re-checked here rather than copied.
 
 ### S-1 [fixed] The PIN *is* the browser session token
 
-`PulseDropServer.kt:1448` — `if (success) put("token", pinCode ?: "ok")`.
+`ByLaneServer.kt:1448` — `if (success) put("token", pinCode ?: "ok")`.
 `isAuthorized` then compares that value to `pinCode` (`:985`). `WebClientHtml.kt:1662` additionally
 does `authToken = data.token || pin`, so the browser stores the typed PIN even in the fallback path.
 
@@ -246,7 +246,7 @@ promise encryption with a certificate nobody vouched for — and it trained the 
 warning that would say "somebody else is answering for the phone" as an inconvenience. It now names both
 halves, and `WebCallScreenTest` keeps the phrase from coming back.
 *Measured narrowing of what is left:* the browser is already told the truth — `/api/info` carries
-`tlsUp` (`PulseDropServer.kt:1708`), the page hides "Secure mode" when it is false, and a tab refuses the
+`tlsUp` (`ByLaneServer.kt:1708`), the page hides "Secure mode" when it is false, and a tab refuses the
 camera on an insecure page. The phone is not: `tlsUp()` and `tlsError()` have no caller outside the
 server at all, so no phone-side screen can even ask which listener it is advertising — while Home's own
 header comment frames that page as "is the server up, what is the address" (`ui/screens/HomeScreen.kt:67`).
@@ -412,7 +412,7 @@ deliberately. `ResponseHardeningTest` asserts the absence on the page, a 401, a 
 `OPTIONS` preflight and a mutation.
 
 ### R-5 [fixed] XSS via caller-controlled strings
-`deviceName`, `X-Pulse-Client`, `sender`, filenames, thread titles and `action=ring`'s `name` are all
+`deviceName`, `X-Lane-Client`, `sender`, filenames, thread titles and `action=ring`'s `name` are all
 caller-supplied and reach the browser UI.
 *Audit:* every one of those reaches the DOM through `textContent`, `createTextNode` or an input
 value. All 15 `innerHTML` assignments receive SVG constants defined in the same file, and the only
@@ -481,7 +481,7 @@ This is not a disk-fill or heap risk, which is why it is P1 rather than P0: noth
 is buffered. What it may be is a request-smuggling shape — a pipelined request the tab never sent,
 arriving on a connection whose credential and client address are already established, and NanoHTTPD
 answers HTTP/1.1 while looping on the read side. The hole was in the second request, not in the
-credential: `X-Pulse-Auth` is per-request, so the surplus had to bring its own (or hit a public route).
+credential: `X-Lane-Auth` is per-request, so the surplus had to bring its own (or hit a public route).
 
 *Observed, then closed:* `RequestSmugglingTest` opens one real socket to a real listener and sends a
 `POST /api/auth` whose body ends exactly at its `Content-Length`, followed by a complete
@@ -536,7 +536,7 @@ Still open, and written down rather than papered over:
   removes the output it is refusing. Both directions are covered (`the refusal is the same whichever
   half ended on v1`). What remains is the usability half of the same fact: the host already answers a
   direct send with `delivered: false` when it could not authenticate the envelope
-  (`PulseDropServer.kt:451`), and the sender reads only `success` (`PairedMail.kt:199`) — so a
+  (`ByLaneServer.kt:451`), and the sender reads only `success` (`PairedMail.kt:199`) — so a
   mismatched pair looks like it is working from the phone that sent, and relayed mail is dropped and
   acknowledged without ever being read (`RelayClient.kt:130-133`). Saying so on screen is a sender-side
   change, not a protocol change, since the field is already on the wire; it is deliberately not slipped
@@ -562,7 +562,7 @@ Numbering continues the `R-` family. These are ranked, annotated and evidenced i
 measured on the machine that produced the numbers, is there rather than repeated here.
 
 ### R-12 [fixed] Every message read is the whole history
-`GET /api/messages` (`PulseDropServer.kt:2094-2131`) serialises every visible message under
+`GET /api/messages` (`ByLaneServer.kt:2094-2131`) serialises every visible message under
 `synchronized(messages)` with no cursor, so the cost of an idle tab grows with everything the room
 has ever said: measured 257 B at one message, 51,491 B at 200, **516,891 B at the 2000 retention
 cap** — re-read on the client's 2 s tick and on every doorbell.
@@ -697,10 +697,10 @@ route still serialises the whole history before there is a fingerprint to compar
 | U-2 | First-run onboarding that explains the three trust models (paired / local-room / browser) and what starting the server exposes. Skippable, not hidden. | onboarding |
 | U-3 | Security & privacy settings screen; expose or delete the custom-PIN editor the security docs call unreachable. | settings |
 | U-4 | Transfer UX: queue states, honest ETA, cancel/retry, duplicate-name choices, never show incomplete as completed, never auto-open received files. | `TransfersScreen.kt` |
-| R-9 | `PulseDropServer.kt` is **2 262 lines**; `WebClientHtml.kt` is **4 752**. Split routing/security/files per the PRD §5 plan *after* tests pin current behaviour. | server |
+| R-9 | `ByLaneServer.kt` is **2 262 lines**; `WebClientHtml.kt` is **4 752**. Split routing/security/files per the PRD §5 plan *after* tests pin current behaviour. | server |
 | R-10 | `CallEngine.kt` is **2 346 lines**. Split only after protocol tests exist; do not change frame numbers or wire formats without versioning. | call |
 | D-1 | Local data at rest: chat history plaintext in Room, received files unencrypted (documented). Design key lifecycle, backup, export and recovery **before** shipping encryption. | data |
-| C-1 | Docs/version drift: README showed v1.4.0/v1.3.0/v1.1.2 VirusTotal rows and the pre-1.7 `PulseDrop-<version>.apk` naming, `docs/Installation.md` called 2.0.1 the current release, `CONTRIBUTING.md` said Gradle 9.3.1 / `compileSdk` 36, and `docs/Home.md` called the unpublished 2.1.1 draft a release. **Docs fixed** on `docs/version-references`, verified by hashing the published asset: what a checkout builds is stated separately from what is published. `docs/Protocol-V2.md` no longer names 2.0.1 as what `/api/info` reports, and the deployment inventory no longer describes the pre-1.7 asset naming. **Closed:** `dev/check-version-refs.sh` runs in CI and cross-checks `versionName`/`versionCode`, `compileSdk`, the wrapper's Gradle version and the reference SHA-256 against the docs, then asks GitHub for the newest published release (`--online`). It proved itself immediately: v2.1.1 was published while these docs named 2.0.2, and the check failed until they named 2.1.1. | docs |
+| C-1 | Docs/version drift: README showed v1.4.0/v1.3.0/v1.1.2 VirusTotal rows and the pre-1.7 `ByLane-<version>.apk` naming, `docs/Installation.md` called 2.0.1 the current release, `CONTRIBUTING.md` said Gradle 9.3.1 / `compileSdk` 36, and `docs/Home.md` called the unpublished 2.1.1 draft a release. **Docs fixed** on `docs/version-references`, verified by hashing the published asset: what a checkout builds is stated separately from what is published. `docs/Protocol-V2.md` no longer names 2.0.1 as what `/api/info` reports, and the deployment inventory no longer describes the pre-1.7 asset naming. **Closed:** `dev/check-version-refs.sh` runs in CI and cross-checks `versionName`/`versionCode`, `compileSdk`, the wrapper's Gradle version and the reference SHA-256 against the docs, then asks GitHub for the newest published release (`--online`). It proved itself immediately: v2.1.1 was published while these docs named 2.0.2, and the check failed until they named 2.1.1. | docs |
 
 ## P3 — later
 
@@ -735,7 +735,7 @@ Found while checking whether the security automation added to `main` on 2026-10-
    `reqId` *is* the entitlement. Real residual issues: no rate limit on an unauthenticated POST, and
    first-poller-wins means a leaked `reqId` lets a third party consume the pairing answer. Downgraded
    to **R-3 class** (rate limit + document the capability design), **not** P0.
-2. **`X-Pulse-Client` is correctly non-authoritative** — decoded for display only (`:1059-1063`), never
+2. **`X-Lane-Client` is correctly non-authoritative** — decoded for display only (`:1059-1063`), never
    an authz input. The PRD's concern here does not apply to the current code.
 3. **Path traversal on `/upload` and `/download-folder` is already mitigated** (`sanitizeRelativePath`
    `:2160` + canonical check `:1735`). The remaining gap is *ownership*, not traversal (S-5). Tests

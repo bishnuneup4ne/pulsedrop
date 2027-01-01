@@ -4,7 +4,7 @@ Every HTTP route the phone serves, what it demands of the caller, and what objec
 applies. This is the reference the route code is audited against: **a new route is not done
 until it has a row here and a test in the table-driven suite** (see §7).
 
-Source of truth: `PulseDropServer.kt` (dispatch and object scope), `AuthorizationPolicy.kt` (what
+Source of truth: `ByLaneServer.kt` (dispatch and object scope), `AuthorizationPolicy.kt` (what
 each route demands) and `WebClientHtml.kt` (the browser client). **References name the dispatch
 condition, function or constant, not a line number.** Line numbers rotted with every merge — the
 previous edition's line-number pointers were already unusable — while a name can be checked by search.
@@ -33,7 +33,7 @@ in §§2–4 are kept as a reading aid, not as a description of where the check 
 | `PUBLIC` | Nothing. The route says at its handler why that is acceptable. |
 | `SELF` | Nothing additional: the only thing the route can do is revoke the credential it was handed. |
 | `PAIRING` | Nothing at this layer — key-gated inside `PairManager`/`CallEngine`/`handleRelay`. |
-| `SESSION` | A live session, the PIN, or a pairing upload proof, in `X-Pulse-Auth` (see §1.1). |
+| `SESSION` | A live session, the PIN, or a pairing upload proof, in `X-Lane-Auth` (see §1.1). |
 | `SESSION_OR_TICKET` | The same, or a URL ticket scoped to the exact object this GET names. |
 
 Consequences that are easy to miss:
@@ -57,9 +57,9 @@ A request proves itself with one of these, in the order `authorize()`/`isAuthori
 1. **Nothing at all**, when `!isPinRequired || pinCode.isNullOrBlank()`. Every `SESSION` and
    `SESSION_OR_TICKET` route becomes public. This is the "PIN disabled" mode and is the default
    posture for a browser client that never logs in.
-2. A **live session token** in `X-Pulse-Auth` — the random value `/api/auth` minted for that tab
+2. A **live session token** in `X-Lane-Auth` — the random value `/api/auth` minted for that tab
    (`SessionStore.isValid`).
-3. The **PIN itself**, in `X-Pulse-Auth` only. Kept deliberately: `TransferManager` authenticates a
+3. The **PIN itself**, in `X-Lane-Auth` only. Kept deliberately: `TransferManager` authenticates a
    phone-to-phone upload with the room PIN, and a phone running an older build has no login step
    with which to obtain a session. This is an app-to-app compatibility allowance, not a browser
    path — no browser is ever handed the PIN.
@@ -103,7 +103,7 @@ memory: it resets on process death.
   that question through **one** predicate — `receivedFileIsVisibleTo` — instead of four
   copies that compared raw strings and so disagreed with `sameAddr` about `::ffff:` forms. The
   remaining scope-by-address risk is unchanged and is what session-scoped objects would fix.
-- **`X-Pulse-Client` is caller-supplied and only decoded for display** (`noteWebClient` stores it,
+- **`X-Lane-Client` is caller-supplied and only decoded for display** (`noteWebClient` stores it,
   `webClientName` reads it back). It is never an authorization input. Correct.
 - **`sender` in `/api/messages` POST and `/api/typing` POST is caller-supplied.** In a message it is a
   display label attached to the caller's own address. In typing presence the name is still a label, but
@@ -130,7 +130,7 @@ memory: it resets on process death.
 | GET | `/api/info` | `uri == "/api/info"` (GET) | none | device metadata | yes — documented | Leaks `deviceName`, `version`, LAN `clientIp`, `deviceId`, TLS status and a `tlsError` string, capability list. **Fixed:** `tlsError` is now `describeTlsFailure(e)` — the exception class, plus a message with path-shaped runs replaced by `<path>` and the whole thing capped at 200 characters; the full exception still goes to Logcat. `deviceId` remains disclosed and is P-3's open half. |
 | GET | `/api/typing` | `uri == "/api/typing"` (GET) | none | presence list | yes — declared non-sensitive in that branch | Returns active sender *names* only, bounded by `TYPING_SENDER_LIMIT = 64`. |
 | POST | `/api/auth` | `uri == "/api/auth"` (POST) | IP lockout only | — | yes | Mints a **random session** (`SessionStore.issue()`) and returns that. It no longer returns `pinCode`, and it sends `Cache-Control: no-store` so a minted session cannot be retained by a browser cache or a shared proxy. Wrong PIN → no `token` field at all. See §6 S-1 (fixed). |
-| POST | `/api/auth/logout` | `uri == "/api/auth/logout"` (POST) | presents its own credential | one session | yes | Revokes exactly the session in `X-Pulse-Auth`. Self-scoped, so it needs no further authority; an already-dead token still answers 200 with `"revoked":false` because logging out twice is not an error. |
+| POST | `/api/auth/logout` | `uri == "/api/auth/logout"` (POST) | presents its own credential | one session | yes | Revokes exactly the session in `X-Lane-Auth`. Self-scoped, so it needs no further authority; an already-dead token still answers 200 with `"revoked":false` because logging out twice is not an error. |
 | POST | `/api/pair/request` | `uri == "/api/pair/request"` | key-gated downstream | pairing | by design | PIN-exempt. `PairManager.handleIncomingRequest` is the enforcing layer: the presented `pub` must parse as a P-256 key (`Crypto.isP256PublicKey`), or nothing reaches the confirmation screen. Unbounded rate remains — pairing CPU cost is ECDH, so this is still the app's cheapest CPU-exhaustion target. `PairKeyIngestTest`. |
 | POST | `/api/pair/response` | `uri == "/api/pair/response"` | key-gated downstream | pairing | by design | PIN-exempt, but accepted only for a request this phone is still awaiting (live or late-answer window). The presented key must be P-256 and `kdf` must be a version this build performs (`Kdf.isKnown`); otherwise the answer stores no pairing and says why. `PairKeyIngestTest`. |
 | POST | `/api/pair/msg` | `uri == "/api/pair/msg"` | key-gated downstream | pairing | by design | |
@@ -205,11 +205,11 @@ route having to remember. The old wildcard:
 ```
 Access-Control-Allow-Origin: *
 Access-Control-Allow-Methods: GET, POST, DELETE, OPTIONS
-Access-Control-Allow-Headers: Content-Type, X-Pulse-Auth
+Access-Control-Allow-Headers: Content-Type, X-Lane-Auth
 ```
 
 is gone rather than narrowed. Nothing in this repo is a cross-origin client: the page is served from
-the same origin, every URL in it is relative, and `X-Pulse-Client` is a request header the tab sends
+the same origin, every URL in it is relative, and `X-Lane-Client` is a request header the tab sends
 to its own origin. So `*` granted a capability no shipped client used, to any web page the user
 happened to have open — including the 401 that confirms a room exists. A future cross-origin
 integration must opt in deliberately instead of inheriting the grant.
@@ -291,7 +291,7 @@ scope, which had no backlog entry until now).
 | --- | --- | --- |
 | **H-1** | **Fixed** | `/preview/` inlined the stored MIME type with no `nosniff` and no CSP. An uploaded `.html` was already inert (the MIME guess has no HTML row), but a phone-side share reporting `text/html` or `image/svg+xml` could run on this origin if the URL was opened directly. Inline responses now carry `X-Content-Type-Options: nosniff` and `Referrer-Policy: no-referrer`, and add `Content-Security-Policy: sandbox` when the recorded type is a document (`text/html`, XHTML, SVG, XML) — so media and PDF viewers are untouched while a direct navigation is a script-less, unique-origin document. Range responses carry the same headers. Proved by `FileNameAdversarialTest`. |
 | **H-2** | **Fixed** | Was: `Access-Control-Allow-Origin: *` on every response including 401/404, no `Referrer-Policy`, no `Cache-Control: no-store` on private JSON. Now: the wildcard and both companion `Allow-*` headers are removed; `serve()` adds `X-Content-Type-Options: nosniff` and `Referrer-Policy: no-referrer` to every answer, and `Cache-Control: no-store` to JSON that did not set its own policy. Proved by `ResponseHardeningTest`. |
-| **H-3** | **Fixed (audit)** | Every caller-supplied string — `sender`, `action=ring`'s `name`, device names, filenames, thread titles, `X-Pulse-Client`, message bodies — reaches the DOM through `textContent` / `createTextNode` / input values. The 15 `innerHTML` assignments all receive SVG constants defined in the same file; the one helper that takes markup as an argument is only called with `FE_*` constants. No `eval`, `new Function`, `document.write`, `insertAdjacentHTML`, `outerHTML`, `srcdoc` or `javascript:` sink exists. `WebClientSafetyTest` pins all four properties against the served page, and the server-side `deviceName` is escaped by `esc()` at all three insertion points. |
+| **H-3** | **Fixed (audit)** | Every caller-supplied string — `sender`, `action=ring`'s `name`, device names, filenames, thread titles, `X-Lane-Client`, message bodies — reaches the DOM through `textContent` / `createTextNode` / input values. The 15 `innerHTML` assignments all receive SVG constants defined in the same file; the one helper that takes markup as an argument is only called with `FE_*` constants. No `eval`, `new Function`, `document.write`, `insertAdjacentHTML`, `outerHTML`, `srcdoc` or `javascript:` sink exists. `WebClientSafetyTest` pins all four properties against the served page, and the server-side `deviceName` is escaped by `esc()` at all three insertion points. |
 
 ---
 
@@ -301,7 +301,7 @@ The table-driven suite must, for **each row above**, assert status and body-shap
 
 1. no credential, PIN required;
 2. wrong credential (once, then repeatedly → expect lockout at 8 distinct guesses);
-3. correct PIN via `X-Pulse-Auth`;
+3. correct PIN via `X-Lane-Auth`;
 4. correct PIN via `?auth=` — **assert 401** (no credential in a query string), and the same for a
    session token; then a ticket minted by an authenticated caller — 200 on its exact object, 401 on any
    other, 401 on a state-changing route, and 401 after a PIN change;
@@ -408,14 +408,14 @@ Where a test contradicts this matrix, the code is wrong until proven otherwise �
   credential. `WebClientHtml.kt` was updated in the same change so no shipped page sends one. The
   ticketed replacements cover the two reasons the query string existed — an `<a download>` and
   `EventSource` — neither of which can set a header.
-- The credential header is read by `isAuthorized` (`x-pulse-auth`) and written by the tab in
+- The credential header is read by `isAuthorized` (`x-lane-auth`) and written by the tab in
   `authHeaders()`, `lockOut()`, `uploadSingleFile()` and `uploadChatFile()`; `TransferManager`
   sends it for phone-to-phone uploads. There is no CORS `Allow-Headers` list any more (§5), so
   renaming the header means updating those call sites together.
 - Do not rename the pairing aliases, preference keys (`localdrop_identity`,
   `localdrop_e2e_identity`) or `WebDrop_Received` — every existing pairing and received-file
   index points at those strings (`IdentityKeyPair.KEY_ALIAS`/`PREFS_NAME`,
-  `PulseDropServer.RECEIVED_DIR_NAME`).
+  `ByLaneServer.RECEIVED_DIR_NAME`).
 - IP-scoping (`sameAddr`/`normalizeAddr`) is load-bearing for every file and call route, and after
   `security/object-scope` it is expressed in exactly one place (`receivedFileIsVisibleTo`)
   rather than four hand-written copies. Replacing it with session scoping is the right direction, but

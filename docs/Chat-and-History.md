@@ -81,9 +81,9 @@ part of end-to-end encryption that still matters once the message is stored.
 
 ## Version gates
 
-Replies and retractions need PulseDrop **1.6** or newer on the far end. When a peer is
+Replies and retractions need ByLane **1.6** or newer on the far end. When a peer is
 older, the app says so instead of failing quietly —
-*"Retractions needs PulseDrop 1.6 or newer on <name> — it is running <version>"*, or
+*"Retractions needs ByLane 1.6 or newer on <name> — it is running <version>"*, or
 "…it has not reported a version" when the peer never told anyone what it runs.
 
 Reactions, edits and read receipts are gated on the peer announcing the `chat-ext1`

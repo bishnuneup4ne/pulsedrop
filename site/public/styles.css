@@ -1,46 +1,46 @@
 /* ByLane's public page, painted from the same semantic token table as the app: the roles are
-   the app's PulseColors fields and the values are verbatim from Tokens.kt, so a colour change
+   the app's LaneColors fields and the values are verbatim from Tokens.kt, so a colour change
    happens in one place on each client and the parity test keeps the two tables agreeable. */
 :root,
 [data-theme="light"] {
-  --bg: #FFFFFF;
-  --surface: #F8F8F8;
+  --bg: #F5F7F9;
+  --surface: #FFFFFF;
   --surface-elevated: #FFFFFF;
-  --highlight: #EEEEF1;
-  --text: #171717;
-  --text-secondary: #71717A;
-  --text-tertiary: #9A9AA3;
-  --border: #E7E7EA;
-  --border-strong: #D3D3D8;
-  --accent: #4F46E5;
-  --accent-hover: #4338CA;
+  --highlight: #E3F5F1;
+  --text: #111827;
+  --text-secondary: #6B7280;
+  --text-tertiary: #9CA3AF;
+  --border: #E5E7EB;
+  --border-strong: #D1D5DB;
+  --accent: #162E63;
+  --accent-hover: #10234D;
   --on-accent: #FFFFFF;
-  --accent-tint: #E5E4FC;
-  --on-accent-tint: #312C8C;
+  --accent-tint: #E3F5F1;
+  --on-accent-tint: #0B6B57;
   --danger-tint: #FEE2E2;
   --on-danger-tint: #991B1B;
-  --focus-ring: #4F46E5;
+  --focus-ring: #162E63;
   --radius: 12px;
 }
 
 [data-theme="dark"] {
-  --bg: #0B0B0C;
-  --surface: #121214;
-  --surface-elevated: #1A1A1D;
-  --highlight: #232329;
-  --text: #F5F5F5;
-  --text-secondary: #A1A1AA;
-  --text-tertiary: #71717A;
-  --border: #29292D;
-  --border-strong: #3A3A40;
-  --accent: #5E63F0;
-  --accent-hover: #5257E0;
+  --bg: #08130D;
+  --surface: #132219;
+  --surface-elevated: #1A2E22;
+  --highlight: #1E3A2A;
+  --text: #F4FBF7;
+  --text-secondary: #9DB8A9;
+  --text-tertiary: #636366;
+  --border: #24402F;
+  --border-strong: #33523F;
+  --accent: #2E5BFF;
+  --accent-hover: #5B82FF;
   --on-accent: #FFFFFF;
-  --accent-tint: #24244A;
-  --on-accent-tint: #C4C6FA;
+  --accent-tint: #16264D;
+  --on-accent-tint: #8FA9FF;
   --danger-tint: #2D1617;
   --on-danger-tint: #F87171;
-  --focus-ring: #5E63F0;
+  --focus-ring: #2E5BFF;
 }
 
 *, *::before, *::after { box-sizing: border-box; }

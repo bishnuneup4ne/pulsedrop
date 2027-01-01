@@ -11,7 +11,7 @@ The usual cause is a **signing-key conflict**: the copy on the device was signed
 different key than the APK you're installing — a build you compiled yourself, or a fork.
 Android gives no explanation.
 
-**Fix:** Settings → Apps → PulseDrop → **Uninstall**, then install the new APK. There is no
+**Fix:** Settings → Apps → ByLane → **Uninstall**, then install the new APK. There is no
 in-place update across different signing keys.
 
 To see which key a file carries:
@@ -23,11 +23,11 @@ apksigner verify --print-certs app-release.apk
 Other causes, rarer:
 
 - "Install unknown apps" not allowed for your browser/file manager.
-- Android too old — PulseDrop needs API 24+ (Android 7.0).
+- Android too old — ByLane needs API 24+ (Android 7.0).
 
 ## Play Protect blocks the install
 
-PulseDrop is not on Google Play, so Play Protect shows an "unknown developer" scan prompt.
+ByLane is not on Google Play, so Play Protect shows an "unknown developer" scan prompt.
 It appears for every sideloaded APK. Verify the file yourself (SHA-256 → VirusTotal link in
 the release notes) and proceed.
 
@@ -66,7 +66,7 @@ The encoded lane is only used when **all** of these are true, so a JPEG share is
 expected behaviour rather than a fault:
 
 - The other end is a **phone**, not a browser tab. A tab never receives the encoded lane.
-- The other end runs PulseDrop 2.0 or newer **and** has a hardware AVC decoder.
+- The other end runs ByLane 2.0 or newer **and** has a hardware AVC decoder.
 - This phone has a hardware AVC encoder. Software codecs are refused on purpose.
 - It is a **one-to-one** call. A group call always uses the JPEG share.
 - Nothing failed mid-call: if the encoder died, the share drops to JPEG and stays there for
@@ -103,7 +103,7 @@ Two legitimate reasons for missing messages:
 Reactions, edits and read receipts need the **other phone** to run 2.0 or newer; an older
 peer ignores them rather than failing.
 
-## "Needs PulseDrop 1.6 or newer on <name>"
+## "Needs ByLane 1.6 or newer on <name>"
 
 The peer you are trying to use a feature with is older than the feature, or never reported a
 version at all ("it has not reported a version"). Update that device. The message names the
@@ -144,7 +144,7 @@ editing your own older messages. Those say why on the spot instead of half-succe
 The server runs as a `specialUse` foreground service, so Android 15's `dataSync` hours-per-day
 cap does not apply. If it is stopping, look at notification permission first (Android 13+):
 without it the ongoing notification cannot exist, and the service loses the reason it stays
-alive. Grant notifications for PulseDrop in system settings, restart the app, and start the
+alive. Grant notifications for ByLane in system settings, restart the app, and start the
 server from the card on **Home**.
 
 Battery optimisation can still kill a phone that is idle for a long time; Settings offers the
@@ -156,7 +156,7 @@ Received files are **not** in shared storage or Downloads. They land in the app'
 directory:
 
 ```
-/sdcard/Android/data/com.pulsedrop.app/files/WebDrop_Received/
+/sdcard/Android/data/com.bylane.app/files/WebDrop_Received/
 ```
 
 chat attachments in `WebDrop_Chat/` beside it. A file manager pointed at `/sdcard/Downloads`
@@ -179,6 +179,6 @@ itself is not user-configurable today: 8080 for HTTP, 8081 for the secure browse
 ## Still stuck?
 
 Open an issue: https://github.com/bishnuneup4ne/bylane/issues — include the app version
-(**About PulseDrop** shows it), Android version, and what you expected vs what happened.
+(**About ByLane** shows it), Android version, and what you expected vs what happened.
 **Devices** → a device → copy diagnostics gives the per-peer detail, and a transfer's details
 screen gives its full timeline.
