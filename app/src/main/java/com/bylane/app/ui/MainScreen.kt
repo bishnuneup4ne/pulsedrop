@@ -624,7 +624,6 @@ fun MainScreen(viewModel: MainViewModel) {
                         )
                         }
                         }
-                    }
 
                     LaneSection.MESSAGES -> ChatScreen(
                         messages = clipMessages,
