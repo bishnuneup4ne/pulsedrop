@@ -2,6 +2,7 @@ package com.bylane.app.ui
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
@@ -283,7 +284,11 @@ class DevicesScreenTest {
         show(hooks = hooks)
         scrollTo("manual_ip_input")
         compose.onNodeWithTag("manual_ip_input").performTextInput("192.168.5.5:8080")
-        compose.onNodeWithTag("connect_peer_btn").performClick()
+        compose.waitForIdle()
+        // Newer Material 3 metrics can leave Connect below the fold after typing;
+        // scroll it into view like a finger would before tapping.
+        scrollTo("connect_peer_btn")
+        compose.onNodeWithTag("connect_peer_btn").assertIsEnabled().performClick()
         assertEquals(listOf("192.168.5.5:8080"), hooks.connected)
     }
 
