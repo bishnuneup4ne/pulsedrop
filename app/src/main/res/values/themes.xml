@@ -7,10 +7,10 @@
       DeviceDefault, so even the platform's own drawings (the text-selection toolbar, a system dialog)
       stay light on a phone whose system setting is dark.
     -->
-    <style name="Theme.PulseDrop" parent="android:Theme.DeviceDefault.Light.NoActionBar">
+    <style name="Theme.ByLane" parent="android:Theme.DeviceDefault.Light.NoActionBar">
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
-        <item name="android:windowBackground">@color/pulse_window_bg_light</item>
+        <item name="android:windowBackground">@color/lane_window_bg_light</item>
         <item name="android:windowLightStatusBar">true</item>
     </style>
 </resources>

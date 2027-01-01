@@ -1,6 +1,6 @@
 # Pairing and Devices
 
-Pairing is what turns "a machine on the LAN that happens to run PulseDrop" into "a device
+Pairing is what turns "a machine on the LAN that happens to run ByLane" into "a device
 whose chat I can encrypt to". Everything about it happens on the **Devices** screen.
 
 ## The Devices screen

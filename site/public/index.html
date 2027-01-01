@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PulseDrop — files, chats and calls on your own network</title>
-<meta name="description" content="PulseDrop turns your phone into a local server so any device on the same Wi-Fi or hotspot can send files, chat and start a call from a browser. Paired phones are end-to-end encrypted. No internet, no accounts.">
+<title>ByLane — files, chats and calls on your own network</title>
+<meta name="description" content="ByLane turns your phone into a local server so any device on the same Wi-Fi or hotspot can send files, chat and start a call from a browser. Paired phones are end-to-end encrypted. No internet, no accounts.">
 <meta name="theme-color" id="themeColor" content="#0B0B0C">
 <link rel="icon" href="logo.svg">
 <link rel="stylesheet" href="styles.css">
@@ -15,7 +15,7 @@
    visitor gets one bright frame rather than one dark one. */
 (function () {
   var stored = null;
-  try { stored = localStorage.getItem("pulsedrop-theme"); } catch (e) { stored = null; }
+  try { stored = localStorage.getItem("bylane-theme"); } catch (e) { stored = null; }
   var mode = stored === "light" || stored === "dark" ? stored : "system";
   var dark = mode === "dark" || (mode === "system" &&
     window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches);
@@ -30,7 +30,7 @@
 <header class="topbar">
   <a class="brand" href="#top">
     <img src="logo.svg" alt="" width="28" height="28">
-    <span>PulseDrop</span>
+    <span>ByLane</span>
   </a>
   <nav class="topnav" aria-label="Page sections">
     <a href="#live">Live</a>
@@ -49,22 +49,22 @@
   <section class="hero">
     <h1>Hand it over, not upload it.</h1>
     <p class="lede">
-      PulseDrop runs a server on your phone. Anything on the same Wi-Fi or hotspot — a laptop,
+      ByLane runs a server on your phone. Anything on the same Wi-Fi or hotspot — a laptop,
       another phone, a tablet — opens one address in its browser and can send files, chat, and
-      start a call with screen sharing. Two PulseDrop phones pair end-to-end encrypted, so the
+      start a call with screen sharing. Two ByLane phones pair end-to-end encrypted, so the
       traffic stays sealed even while it crosses the LAN. No internet, no accounts, no cloud.
     </p>
     <div class="hero-actions">
-      <a class="btn primary" href="https://github.com/bishnuneup4ne/pulsedrop/releases/latest">Download the APK</a>
-      <a class="btn ghost" href="https://github.com/bishnuneup4ne/pulsedrop">Source on GitHub</a>
+      <a class="btn primary" href="https://github.com/bishnuneup4ne/bylane/releases/latest">Download the APK</a>
+      <a class="btn ghost" href="https://github.com/bishnuneup4ne/bylane">Source on GitHub</a>
     </div>
     <p class="note">Android 7.0 or newer. Sideloaded — see
-      <a href="https://github.com/bishnuneup4ne/pulsedrop/blob/main/docs/Installation.md">installation</a>
+      <a href="https://github.com/bishnuneup4ne/bylane/blob/main/docs/Installation.md">installation</a>
       if Play Protect objects.</p>
   </section>
 
   <section class="stat" id="live" aria-labelledby="liveHeading">
-    <h2 id="liveHeading">Devices that installed PulseDrop</h2>
+    <h2 id="liveHeading">Devices that installed ByLane</h2>
     <p class="figure" id="count" aria-live="polite"><span class="pending">Counting…</span></p>
     <p class="caption" id="countNote"></p>
     <div class="versions" id="versions" hidden>
@@ -90,7 +90,7 @@
       <li>
         <span class="step-no">2</span>
         <h3>Open or pair</h3>
-        <p>A browser scans the code and enters the 4-digit PIN. Another PulseDrop phone appears on
+        <p>A browser scans the code and enters the 4-digit PIN. Another ByLane phone appears on
           Radar and pairs with a safety code both screens can check.</p>
       </li>
       <li>
@@ -113,7 +113,7 @@
       </article>
       <article>
         <h3>Encrypted phone-to-phone</h3>
-        <p>Radar finds other PulseDrop devices on the subnet, pairs with an ECDH exchange, and
+        <p>Radar finds other ByLane devices on the subnet, pairs with an ECDH exchange, and
           seals everything between them with AES-GCM — including on a network you do not control.</p>
       </article>
       <article>
@@ -128,7 +128,7 @@
       </article>
       <article>
         <h3>Updates in-app</h3>
-        <p>PulseDrop checks GitHub on launch and whenever the network comes back, downloads the
+        <p>ByLane checks GitHub on launch and whenever the network comes back, downloads the
           APK itself, and hands it to the installer — the count above is what that new install
           added.</p>
       </article>
@@ -140,16 +140,16 @@
     <p>One APK, no Play Store, no tracking. The source is available and free for anything
       non-commercial under the PolyForm Noncommercial License 1.0.0.</p>
     <div class="hero-actions">
-      <a class="btn primary" href="https://github.com/bishnuneup4ne/pulsedrop/releases/latest">Latest release</a>
-      <a class="btn ghost" href="https://github.com/bishnuneup4ne/pulsedrop/blob/main/docs/Usage.md">Usage guide</a>
-      <a class="btn ghost" href="https://github.com/bishnuneup4ne/pulsedrop/issues">Report a problem</a>
+      <a class="btn primary" href="https://github.com/bishnuneup4ne/bylane/releases/latest">Latest release</a>
+      <a class="btn ghost" href="https://github.com/bishnuneup4ne/bylane/blob/main/docs/Usage.md">Usage guide</a>
+      <a class="btn ghost" href="https://github.com/bishnuneup4ne/bylane/issues">Report a problem</a>
     </div>
   </section>
 
 </main>
 
 <footer class="foot">
-  <p>PulseDrop · PolyForm Noncommercial 1.0.0 · <a href="https://github.com/bishnuneup4ne/pulsedrop">github.com/bishnuneup4ne/pulsedrop</a></p>
+  <p>ByLane · PolyForm Noncommercial 1.0.0 · <a href="https://github.com/bishnuneup4ne/bylane">github.com/bishnuneup4ne/bylane</a></p>
 </footer>
 
 <script src="app.js"></script>

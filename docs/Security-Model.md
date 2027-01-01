@@ -1,6 +1,6 @@
 # Security Model
 
-PulseDrop's threat model is a **trusted local network** (home Wi-Fi, your own hotspot) —
+ByLane's threat model is a **trusted local network** (home Wi-Fi, your own hotspot) —
 not a hostile one. Everything below is defense-in-depth for that assumption, and the
 "what this does not protect against" section at the end is the honest edge of it.
 
@@ -78,7 +78,7 @@ key = SHA-256( SHA-256(ecdhSecret) ‖ SHA-256(orderedSpki) ‖ "LocalDrop-v1" )
 
 ```
 PRK = HMAC-SHA-256(key = SHA-256(orderedSpki), data = ecdhSecret)
-key = HMAC-SHA-256(key = PRK, data = "pulsedrop-kdf-v2|pair" ‖ 0x01)
+key = HMAC-SHA-256(key = PRK, data = "bylane-kdf-v2|pair" ‖ 0x01)
 ```
 
 `orderedSpki` is the two public keys' SPKI encodings concatenated in unsigned byte order, so
@@ -109,14 +109,14 @@ envelope is sealed with the *recipient's* pairwise AES-GCM key before it leaves,
 host stores only the ciphertext plus a destination device id — being the postbox does not
 make it a party to the conversation. Pulling and posting are authorized by a signed proof
 token bound to one pairing **and one role**
-(`pulsedrop-relay-v1|pid|role|deviceId|issuedAt|nonce`), so a "post" capability can never
+(`bylane-relay-v1|pid|role|deviceId|issuedAt|nonce`), so a "post" capability can never
 empty somebody else's mailbox. Mail is held until the addressee acknowledges it (a crashed
 poll simply re-fetches), and a device that never returns is forgotten after a day.
 
 ## Upload proof
 
 A paired browser upload carries an AES-GCM blob over
-`pulsedrop-upload-v1|pairId|contentLength|issuedAt|nonce`. The server checks the key
+`bylane-upload-v1|pairId|contentLength|issuedAt|nonce`. The server checks the key
 holder, the multipart body length, a 120 s TTL, and rejects replayed nonces. This is the only
 route the pairing secret opens: it is not a room session and cannot read files, messages or
 threads, so pairing is a send capability in one direction rather than access to the host.
@@ -151,7 +151,7 @@ and a new phone starts empty.
 ## APK signing and supply chain
 
 - Releases are signed with APK Signature Scheme **v2 + v3**; certificate
-  `CN=PulseDrop, OU=App, O=PulseDrop, L=Dhaka, ST=Dhaka, C=BD`.
+  `CN=ByLane, OU=App, O=ByLane, L=Dhaka, ST=Dhaka, C=BD`.
 - Keystore and `signing.properties` are git-ignored; CI builds unsigned by design.
 - Every release publishes a SHA-256; the same hash is a permanent VirusTotal link, and
   `.github/workflows/virustotal-scan.yml` scans each release automatically and files the

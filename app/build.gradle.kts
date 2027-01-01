@@ -15,11 +15,11 @@ ksp {
 }
 
 android {
-  namespace = "com.pulsedrop.app"
+  namespace = "com.bylane.app"
   compileSdk { version = release(37) { minorApiLevel = 2 } }
 
   defaultConfig {
-    applicationId = "com.pulsedrop.app"
+    applicationId = "com.pulsedrop.app" // kept: APK auto-update identity; see docs/REBRAND.md
     minSdk = 24
     targetSdk = 36
     versionCode = 15
@@ -29,7 +29,7 @@ android {
     // installed side by side are otherwise indistinguishable, and a beta next to the release is
     // exactly when you need to know which one you are looking at. Generated from `versionName`
     // above instead of typed into strings.xml, so the name cannot lag the version it reports.
-    resValue("string", "app_name", "PulseDrop ${checkNotNull(versionName)}")
+    resValue("string", "app_name", "ByLane ${checkNotNull(versionName)}")
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -121,6 +121,8 @@ dependencies {
   // and the embedded server is the only way a PC reaches this phone.
   implementation(libs.bcpkix)
   implementation(libs.okhttp)
+  implementation(libs.conscrypt.android)
+  implementation(libs.androidx.biometric)
   implementation(libs.zxing.android.embedded)
   implementation(libs.zxing.core)
   testImplementation(libs.androidx.compose.ui.test.junit4)

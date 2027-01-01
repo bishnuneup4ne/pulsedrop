@@ -1,6 +1,6 @@
 # Calls and Screen Share
 
-A call carries several independent streams, and PulseDrop picks the format for each one
+A call carries several independent streams, and ByLane picks the format for each one
 separately, every second, based on what the hardware at both ends is actually doing. This
 page is about which lane you are on and why.
 
@@ -40,7 +40,7 @@ capture service asks for a surface:
 6. The encoder actually started. A codec is asked whether it has a **surface input** before it
    is configured, because a block can list `video/avc`, be hardware, and still refuse
    `createInputSurface()` — the one failure that used to leave a share on JPEG with nothing
-   printed anywhere. If every candidate is refused, logcat's `PulseDropH264` says which codec
+   printed anywhere. If every candidate is refused, logcat's `ByLaneH264` says which codec
    and why.
 
 If the encoder dies mid-share, a fault is latched so the capture loop stops rebuilding a

@@ -17,7 +17,7 @@ lists them:
 | **Notifications** | What each notification channel is doing, read live from Android |
 | **Settings** | Auto-accept, PIN, paired devices, version and updates |
 | **Help & support** | Verified FAQ, hotspot guide, limits, report a problem |
-| **About PulseDrop** | Build facts, how it works, license, dependency list |
+| **About ByLane** | Build facts, how it works, license, dependency list |
 
 Four of those carry live badges: **Devices** for incoming pair requests, **Messages** for
 unread threads, **Receive files** for uploads awaiting a decision, and **Transfers** for
@@ -69,7 +69,7 @@ You do **not** need a server running on every device. One phone hosting is enoug
   anything moves; **Receive files** holds inbound uploads until you accept them unless
   "Accept files automatically" is on in Settings.
 - Received files land in **`WebDrop_Received/` inside the app's own external files
-  directory** — `Android/data/com.pulsedrop.app/files/WebDrop_Received`. That is app-scoped
+  directory** — `Android/data/com.bylane.app/files/WebDrop_Received`. That is app-scoped
   storage, not the shared Downloads tree, so other apps and a file manager looking at
   `/sdcard/Downloads` will not list it. **Receive files** shows the exact path with free
   space and a "Copy folder location" action; individual rows also offer
@@ -99,12 +99,12 @@ searched. In short:
 
 ## Radar and pairing (Devices)
 
-The Devices screen scans the local subnet for other PulseDrop servers and lets you pair with
+The Devices screen scans the local subnet for other ByLane servers and lets you pair with
 a tap, with filters for Nearby / Trusted / Connected / Pending and a "Connect by address"
 field for a host the scan missed. Pairing shows a 6-digit **safety code** on both devices —
 read them aloud to confirm nobody is intercepting. A phone whose server is off pairs anyway:
 the handshake answer is polled back through the host it can reach. Each paired device card
-also shows the PulseDrop release it reported at pairing, so an out-of-date phone is visible
+also shows the ByLane release it reported at pairing, so an out-of-date phone is visible
 before a feature quietly half-works.
 
 Full detail, including revoking trust and what a changed code means:
@@ -112,7 +112,7 @@ Full detail, including revoking trust and what a changed code means:
 
 ## Calls
 
-PulseDrop has one theme: light. The phone, the browser client and the in-call stage all paint from
+ByLane has one theme: light. The phone, the browser client and the in-call stage all paint from
 the same palette, so a tab is never dark because the visitor's operating system happened to be.
 Video keeps its own black letterbox inside that light stage — a frame must not pick up the theme's
 grey — and `WebThemeParityTest` fails the build if the browser's numbers drift from the phone's.

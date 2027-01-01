@@ -22,6 +22,6 @@ dependencyResolutionManagement {
   }
 }
 
-rootProject.name = "PulseDrop"
+rootProject.name = "ByLane"
 
 include(":app")

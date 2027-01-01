@@ -2,15 +2,15 @@
 
 ## From the release APK (normal path)
 
-> Once PulseDrop is installed, later versions can update themselves in-app — see the
+> Once ByLane is installed, later versions can update themselves in-app — see the
 > "Keeping up to date" section of the README. To install the very first copy, follow these steps.
 
 1. Download `app-release.apk` from the
-   [latest release](https://github.com/bishnuneup4ne/pulsedrop/releases). Every release
+   [latest release](https://github.com/bishnuneup4ne/bylane/releases). Every release
    attaches exactly one APK and it is always named `app-release.apk`, so the release *tag*
    is what tells versions apart, not the filename.
 2. Open the APK and allow "install unknown apps" for your browser/file manager if prompted.
-3. Android 15+: nothing special — PulseDrop is a normal user app.
+3. Android 15+: nothing special — ByLane is a normal user app.
 
 ## You do not have to uninstall first
 
@@ -46,13 +46,13 @@ VirusTotal report is
 The previous release, 2.1.1, was 16,816,025 bytes with SHA-256
 `e7065d4c79e375064e1d0c0801fc4f8febf72c87aa10743162513b6d3dbaa0fe`.
 
-From 2.0.1 the app's name is `PulseDrop <version>` in the launcher and in the drawer header,
+From 2.0.1 the app's name is `ByLane <version>` in the launcher and in the drawer header,
 generated from the build's own `versionName`. Two installs side by side — this one and an older
 APK you kept — are then distinguishable without opening either, and the name cannot fall behind
 the version it is supposed to report.
 
 The APK is signed with APK Signature Scheme v2 + v3:
-`CN=PulseDrop, OU=App, O=PulseDrop, L=Dhaka, ST=Dhaka, C=BD`.
+`CN=ByLane, OU=App, O=ByLane, L=Dhaka, ST=Dhaka, C=BD`.
 
 To check the signing key yourself, which is the thing that decides whether you can update in
 place:
@@ -63,7 +63,7 @@ apksigner verify --print-certs app-release.apk
 
 ## Play Protect
 
-PulseDrop is distributed outside Google Play, so Play Protect may show an
+ByLane is distributed outside Google Play, so Play Protect may show an
 "unknown developer" scan prompt on first install. That warning appears for *every*
 sideloaded APK regardless of content; tap through it or scan the file yourself with the
 links above. There is no way to remove the prompt without a Play Store listing.
@@ -75,5 +75,5 @@ this", not "verified clean". That is the honest reading of the number.
 ## Building your own APK
 
 See [Building from Source](Building-from-Source.md). A release you sign with your own key
-can never update an installation made with the PulseDrop key (and vice versa) — uninstall
+can never update an installation made with the ByLane key (and vice versa) — uninstall
 between the two.

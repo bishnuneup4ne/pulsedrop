@@ -48,7 +48,7 @@ grep -q "$install_hash" README.md \
   || fail "the SHA-256 in docs/Installation.md does not appear in README.md"
 
 if [ "$online" = "1" ]; then
-  repo=${GITHUB_REPOSITORY:-bishnuneup4ne/pulsedrop}
+  repo=${GITHUB_REPOSITORY:-bishnuneup4ne/bylane}
   headers=()
   [ -n "${GITHUB_TOKEN:-}" ] && headers=(-H "Authorization: Bearer $GITHUB_TOKEN")
   latest=$(curl -fsS "${headers[@]}" "https://api.github.com/repos/$repo/releases/latest" \

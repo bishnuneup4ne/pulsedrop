@@ -1,5 +1,5 @@
-/* PulseDrop's public page, painted from the same semantic token table as the app: the roles are
-   the app's PulseColors fields and the values are verbatim from Tokens.kt, so a colour change
+/* ByLane's public page, painted from the same semantic token table as the app: the roles are
+   the app's LaneColors fields and the values are verbatim from Tokens.kt, so a colour change
    happens in one place on each client and the parity test keeps the two tables agreeable. */
 :root,
 [data-theme="light"] {
