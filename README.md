@@ -1,9 +1,16 @@
-# PulseDrop
+# ByLane
+
+**Wire-speed files. Zero cloud.**
+
+> ByLane is the new name for PulseDrop. The repository has been renamed; the
+> Android package identity is unchanged for now so installed copies keep
+> upgrading in place. See [ADR 0001](docs/adr/0001-engine-choice.md) for the
+> migration plan and what deliberately has not changed yet.
 
 High-speed file sharing and communication over your local network — no servers, no accounts,
-no cloud. PulseDrop runs an embedded HTTP server on your phone; any device on the same Wi-Fi
+no cloud. ByLane runs an embedded HTTP server on your phone; any device on the same Wi-Fi
 or hotspot can then send files, chat, and start a call with screen sharing straight from a
-browser. Two PulseDrop phones can additionally pair end-to-end encrypted, so traffic between
+browser. Two ByLane phones can additionally pair end-to-end encrypted, so traffic between
 them is AES-GCM sealed even while it crosses the LAN.
 
 Source-available and free to use for anything non-commercial, under the PolyForm
