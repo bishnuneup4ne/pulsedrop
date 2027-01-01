@@ -165,7 +165,7 @@ configurations.configureEach {
 // its sandbox reflectively accesses JDK internals (java.lang/java.io/java.security/…), and
 // without these the reflective calls throw IllegalAccessException. 4.16.1 got away without
 // them on this suite; 4.17 does not. MaxMetaspaceSize is raised for the same bump: the
-// SDK 36 android-all sandbox plus the Bouncy Castle 1.87 multi-release jars load enough
+// SDK 36 android-all sandbox plus the Bouncy Castle multi-release jars load enough
 // classes per forked JVM to hit the default metaspace cap (OutOfMemoryError: Metaspace).
 //
 // Test JVM is pinned to Java 21 even though the Gradle daemon runs on 25

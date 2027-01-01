@@ -15,7 +15,13 @@ roomCompiler = "2.8.5"
 coilCompose = "2.7.0"
 okhttp = "5.5.1"
 nanohttpd = "2.3.1"
-bouncycastle = "1.87"
+# Pinned at 1.84, not latest: 1.85+ bcprov/bcpkix are multi-release jars carrying
+# Java 25 bytecode (META-INF/versions/25), which breaks CodeQL autobuild (Temurin 17
+# runner) and AGP's dependency Java-version checker; #130 (1.87 alone) failed both
+# Build/test/lint and Analyze (java-kotlin) on a green base. 1.84 is the last
+# versions/9-only release and still a large security step from 1.78.1. Revisit when
+# the CodeQL workflow moves to a JDK 25 manual build.
+bouncycastle = "1.84"
 zxing = "3.5.4"
 zxingAndroidEmbedded = "4.3.0"
 kotlinxCoroutinesAndroid = "1.11.0"
