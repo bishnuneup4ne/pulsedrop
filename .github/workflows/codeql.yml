@@ -14,10 +14,11 @@
 #    repository does not use. To build explicitly instead of letting CodeQL
 #    infer the command, set `build-mode: manual` for that language and add a
 #    build step here in its place.
-#  - `build-mode: autobuild` is KEPT. It works: run 40104034335 on `main` built
-#    the app in 6m21s and CodeQL reported a live alert in `CrashReporter.kt`. It
-#    runs on the runner's own Temurin 17 rather than the JDK 21 that ci.yml
-#    installs — a difference worth knowing about, not a failure.
+#  - `build-mode: manual` for java-kotlin, not autobuild. Autobuild worked
+#    (run 40104034335 on `main` built the app in 6m21s and CodeQL reported a
+#    live alert in `CrashReporter.kt`), but on the runner's own Temurin 17.
+#    The manual build sets up JDK 21 (Temurin), as ci.yml does, before CodeQL
+#    init and builds with `bash gradlew assembleDebug` between init and analysis.
 #
 # What this scan cannot see, and should not be assumed to cover: the browser
 # client is JavaScript written inside a Kotlin string literal
@@ -59,7 +60,7 @@ jobs:
         - language: actions
           build-mode: none
         - language: java-kotlin
-          build-mode: autobuild
+          build-mode: manual
         # Only `site/` and `dev/`; not the browser client. See the header note.
         - language: javascript-typescript
           build-mode: none
@@ -68,13 +69,24 @@ jobs:
     - name: Checkout repository
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+    - name: Set up JDK
+      if: ${{ matrix.language == 'java-kotlin' }}
+      uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+      with:
+        distribution: temurin
+        java-version: '21'
+
     - name: Initialize CodeQL
       uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4
       with:
         languages: ${{ matrix.language }}
         build-mode: ${{ matrix.build-mode }}
 
-    - name: Perform CodeQL Analysis
+    - name: Build (java-kotlin)
+      if: ${{ matrix.language == 'java-kotlin' }}
+    run: bash gradlew assembleDebug
+
+  - name: Perform CodeQL Analysis
       uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4
       with:
         category: "/language:${{ matrix.language }}"
