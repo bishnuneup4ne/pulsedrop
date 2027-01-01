@@ -46,6 +46,18 @@ test('help and unknown command exit codes', async () => {
   assert.equal(await runCli(['frobnicate'], io), 2);
 });
 
+async function killAndWait(proc: ChildProcess): Promise<void> {
+  // A process that already exited will never emit 'exit' again; awaiting
+  // it unconditionally hangs the suite forever (CI 15m timeout).
+  if (proc.exitCode !== null || proc.signalCode !== null) return;
+  const exited = new Promise((r) => proc.once('exit', r));
+  proc.kill('SIGTERM');
+  const grace = new Promise((r) => setTimeout(r, 5_000));
+  if (await Promise.race([exited.then(() => true), grace.then(() => false)])) return;
+  proc.kill('SIGKILL');
+  await exited;
+}
+
 async function waitForOutput(
   proc: ChildProcess, pattern: RegExp, timeoutMs = 15_000,
 ): Promise<{ match: RegExpMatchArray; output: () => string }> {
@@ -56,12 +68,15 @@ async function waitForOutput(
   for (;;) {
     const match = buf.match(pattern);
     if (match) return { match, output: () => buf };
+    if (proc.exitCode !== null || proc.signalCode !== null) {
+      throw new Error(`process exited (${proc.exitCode ?? proc.signalCode}) waiting for ${pattern}; got:\n${buf}`);
+    }
     if (Date.now() > deadline) throw new Error(`timed out waiting for ${pattern}; got:\n${buf}`);
     await new Promise((r) => setTimeout(r, 50));
   }
 }
 
-test('serve + send + text + download end to end via subprocesses', async () => {
+test('serve + send + text + download end to end via subprocesses', { timeout: 90_000 }, async () => {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'bylane-cli-'));
   const inbox = path.join(dir, 'inbox');
   const payload = crypto.randomBytes(150_000);
@@ -104,13 +119,12 @@ test('serve + send + text + download end to end via subprocesses', async () => {
     assert.match(dlOut, /Downloaded shared\.txt/);
     assert.equal(await fs.readFile(dest, 'utf8'), 'shared from host');
   } finally {
-    serve.kill('SIGTERM');
-    await new Promise((r) => serve.once('exit', r));
+    await killAndWait(serve);
     await fs.rm(dir, { recursive: true, force: true });
   }
 });
 
-test('peers command completes (multicast may find nothing)', async () => {
+test('peers command completes (multicast may find nothing)', { timeout: 30_000 }, async () => {
   const { io, out } = collectIo();
   assert.equal(await runCli(['peers', '--timeout', '300'], io), 0);
   assert.ok(out.length >= 1);
@@ -213,7 +227,7 @@ test('MCP handler: initialize, tools/list, errors without daemon', async () => {
   assert.match(noDaemon.result.content[0]?.text ?? '', /no running bylane/);
 });
 
-test('host + join + status/claim/log + MCP end to end via subprocesses', async () => {
+test('host + join + status/claim/log + MCP end to end via subprocesses', { timeout: 90_000 }, async () => {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'bylane-hostjoin-'));
   const dirA = path.join(dir, 'alice');
   const dirB = path.join(dir, 'bob');
@@ -357,8 +371,7 @@ test('host + join + status/claim/log + MCP end to end via subprocesses', async (
           .content[0]?.text ?? '', /claim/);
     } finally {
       mcp.stdin?.end();
-      mcp.kill('SIGTERM');
-      await new Promise((r) => mcp.once('exit', r));
+      await killAndWait(mcp);
     }
 
     const released = await run(['release', 'src/main.ts', '--dir', dirB]);
@@ -366,13 +379,10 @@ test('host + join + status/claim/log + MCP end to end via subprocesses', async (
   } finally {
     // Attach exit listeners before killing: awaiting one process first
     // can miss the other's exit event and hang forever.
-    const joinExit = join
-      ? new Promise((r) => join?.once('exit', r)) : Promise.resolve();
-    const hostExit = new Promise((r) => host.once('exit', r));
-    join?.kill('SIGTERM');
-    host.kill('SIGTERM');
-    await joinExit;
-    await hostExit;
+    await Promise.all([
+      ...(join ? [killAndWait(join)] : []),
+      killAndWait(host),
+    ]);
     await fs.rm(dir, { recursive: true, force: true });
   }
 });

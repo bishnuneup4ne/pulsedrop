@@ -5,7 +5,7 @@ import os from 'node:os';
 import net from 'node:net';
 import crypto from 'node:crypto';
 import {
-  generateDualIdentity, encryptChunk, decryptChunk, FLAG_FINAL,
+  generateDualIdentity, encryptChunk, decryptChunk, FLAG_FINAL, exportRawPublic,
   type DualIdentityKeys,
 } from '../../core-security/src/index.ts';
 import {
@@ -363,9 +363,9 @@ export async function loadOrCreateIdentity(stateDir: string): Promise<DualIdenti
       });
       return {
         edPriv,
-        edPubRaw: crypto.createPublicKey(edPriv).export({ format: 'raw-public' }),
+        edPubRaw: exportRawPublic(crypto.createPublicKey(edPriv)),
         mlPriv,
-        mlPubRaw: crypto.createPublicKey(mlPriv).export({ format: 'raw-public' }),
+        mlPubRaw: exportRawPublic(crypto.createPublicKey(mlPriv)),
       };
     } catch { /* corrupt identity file: fall through and regenerate */ }
   }

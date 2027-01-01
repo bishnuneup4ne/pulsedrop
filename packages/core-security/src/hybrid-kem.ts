@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { exportRawPublic, importRawPublic, importRawX25519Private, importMlKemSeed } from './raw-keys.ts';
 
 // X-Wing hybrid KEM: ML-KEM-768 (FIPS 203) + X25519, SHA3-256 combiner.
 // draft-connolly-cfrg-xwing-kem label "\.//^\\".
@@ -29,8 +30,8 @@ function expandSeed(skSeed: Buffer) {
     const mlSeed = Buffer.from(expanded.subarray(0, 64));
     const xRawPriv = Buffer.from(expanded.subarray(64, 96));
     try {
-      const mlPriv = crypto.createPrivateKey({ key: mlSeed, format: 'raw-seed', asymmetricKeyType: 'ml-kem-768' });
-      const xPriv = crypto.createPrivateKey({ key: xRawPriv, format: 'raw-private', asymmetricKeyType: 'x25519' });
+      const mlPriv = importMlKemSeed(mlSeed);
+      const xPriv = importRawX25519Private(xRawPriv);
       return { mlPriv, mlPub: crypto.createPublicKey(mlPriv), xPriv, xPub: crypto.createPublicKey(xPriv) };
     } finally { mlSeed.fill(0); xRawPriv.fill(0); }
   } finally { expanded.fill(0); }
@@ -48,7 +49,7 @@ function combineXWing(ssM: Buffer, ssX: Buffer, ctX: Buffer, pkX: Buffer): Buffe
 export function generateXWingKeyPair(): XWingKeyPair {
   const skSeed = crypto.randomBytes(XWING_SK_LEN);
   const { mlPub, xPub } = expandSeed(skSeed);
-  const pk = Buffer.concat([mlPub.export({ format: 'raw-public' }), xPub.export({ format: 'raw-public' })]);
+  const pk = Buffer.concat([exportRawPublic(mlPub), exportRawPublic(xPub)]);
   if (pk.length !== XWING_PK_LEN) throw new Error(`Unexpected X-Wing pk length: ${pk.length}`);
   return { skSeed, pk };
 }
@@ -57,11 +58,11 @@ export function xwingEncapsulate(recipientPk: Buffer): { ct: Buffer; sharedSecre
   if (recipientPk.length !== XWING_PK_LEN) throw new RangeError(`Expected ${XWING_PK_LEN}-byte X-Wing public key`);
   const pkM = recipientPk.subarray(0, MLKEM_PK_LEN);
   const pkX = recipientPk.subarray(MLKEM_PK_LEN);
-  const mlPubKey = crypto.createPublicKey({ key: Buffer.from(pkM), format: 'raw-public', asymmetricKeyType: 'ml-kem-768' });
-  const xPubKey = crypto.createPublicKey({ key: Buffer.from(pkX), format: 'raw-public', asymmetricKeyType: 'x25519' });
+  const mlPubKey = importRawPublic(Buffer.from(pkM), 'ml-kem-768');
+  const xPubKey = importRawPublic(Buffer.from(pkX), 'x25519');
   const { ciphertext: ctM, sharedKey: ssM } = crypto.encapsulate(mlPubKey);
   const eph = crypto.generateKeyPairSync('x25519');
-  const ctX = eph.publicKey.export({ format: 'raw-public' });
+  const ctX = exportRawPublic(eph.publicKey);
   const ssX = crypto.diffieHellman({ privateKey: eph.privateKey, publicKey: xPubKey });
   try {
     if (ctM.length !== MLKEM_CT_LEN || ctX.length !== 32) throw new Error('Unexpected KEM ciphertext lengths');
@@ -74,8 +75,8 @@ export function xwingDecapsulate(skSeed: Buffer, ct: Buffer): Buffer {
   const ctM = ct.subarray(0, MLKEM_CT_LEN);
   const ctX = ct.subarray(MLKEM_CT_LEN);
   const { mlPriv, xPriv, xPub } = expandSeed(skSeed);
-  const pkX = xPub.export({ format: 'raw-public' });
-  const ephPub = crypto.createPublicKey({ key: Buffer.from(ctX), format: 'raw-public', asymmetricKeyType: 'x25519' });
+  const pkX = exportRawPublic(xPub);
+  const ephPub = importRawPublic(Buffer.from(ctX), 'x25519');
   const ssM = crypto.decapsulate(mlPriv, Buffer.from(ctM));
   const ssX = crypto.diffieHellman({ privateKey: xPriv, publicKey: ephPub });
   try { return combineXWing(ssM, ssX, Buffer.from(ctX), pkX); }

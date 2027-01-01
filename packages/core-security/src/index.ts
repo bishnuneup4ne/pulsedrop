@@ -1,3 +1,4 @@
+export * from './raw-keys.ts';
 export * from './suite.ts';
 export * from './hybrid-kem.ts';
 export * from './dual-sig.ts';

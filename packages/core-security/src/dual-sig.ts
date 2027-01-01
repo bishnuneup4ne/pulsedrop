@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { exportRawPublic, importRawPublic } from './raw-keys.ts';
 
 // Hybrid identity signatures: ML-DSA-65 (FIPS 204) + Ed25519 (RFC 8032).
 // BOTH must verify; either one failing is a hard failure (no downgrade).
@@ -18,8 +19,8 @@ export function generateDualIdentity(): DualIdentityKeys {
   const ed = crypto.generateKeyPairSync('ed25519');
   const ml = crypto.generateKeyPairSync('ml-dsa-65');
   return {
-    edPriv: ed.privateKey, edPubRaw: ed.publicKey.export({ format: 'raw-public' }),
-    mlPriv: ml.privateKey, mlPubRaw: ml.publicKey.export({ format: 'raw-public' }),
+    edPriv: ed.privateKey, edPubRaw: exportRawPublic(ed.publicKey),
+    mlPriv: ml.privateKey, mlPubRaw: exportRawPublic(ml.publicKey),
   };
 }
 
@@ -40,8 +41,8 @@ export function verifyDual(
   if (sig.edSig.length !== ED_SIG_LEN || sig.mlSig.length !== MLDSA65_SIG_LEN) return false;
   try {
     const msg = message(context, payload);
-    const edPub = crypto.createPublicKey({ key: edPubRaw, format: 'raw-public', asymmetricKeyType: 'ed25519' });
-    const mlPub = crypto.createPublicKey({ key: mlPubRaw, format: 'raw-public', asymmetricKeyType: 'ml-dsa-65' });
+    const edPub = importRawPublic(edPubRaw, 'ed25519');
+    const mlPub = importRawPublic(mlPubRaw, 'ml-dsa-65');
     // Evaluate both before combining so timing does not reveal which failed.
     const edOk = crypto.verify(null, msg, edPub, sig.edSig);
     const mlOk = crypto.verify(null, msg, mlPub, sig.mlSig);
