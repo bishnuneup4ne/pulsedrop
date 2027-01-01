@@ -160,7 +160,26 @@ configurations.configureEach {
 // suite that GC-thrashes and Compose's busy-wait idle check livelocks (AppNotIdle with an empty
 // idle-condition list — green standalone, red only late in a full run). A bigger heap delays it;
 // one JVM per test class prevents it — every Compose sandbox then dies with its class.
+//
+// The --add-opens set is Robolectric's documented requirement on JDK 17+ (CI runs JDK 21):
+// its sandbox reflectively accesses JDK internals (java.lang/java.io/java.security/…), and
+// without these the reflective calls throw IllegalAccessException. 4.16.1 got away without
+// them on this suite; 4.17 does not. MaxMetaspaceSize is raised for the same bump: the
+// SDK 36 android-all sandbox plus the Bouncy Castle 1.87 multi-release jars load enough
+// classes per forked JVM to hit the default metaspace cap (OutOfMemoryError: Metaspace).
 tasks.withType<Test> {
   maxHeapSize = "2g"
   setForkEvery(1L)
+  jvmArgs(
+    "--add-opens=java.base/java.lang=ALL-UNNAMED",
+    "--add-opens=java.base/java.util=ALL-UNNAMED",
+    "--add-opens=java.base/java.io=ALL-UNNAMED",
+    "--add-opens=java.base/java.net=ALL-UNNAMED",
+    "--add-opens=java.base/java.security=ALL-UNNAMED",
+    "--add-opens=java.base/java.text=ALL-UNNAMED",
+    "--add-opens=java.base/jdk.internal.access=ALL-UNNAMED",
+    "--add-opens=java.desktop/java.awt.font=ALL-UNNAMED",
+    "--add-opens=jdk.compiler/com.sun.tools.javac.api=ALL-UNNAMED",
+    "-XX:MaxMetaspaceSize=1g",
+  )
 }
