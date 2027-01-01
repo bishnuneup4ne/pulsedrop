@@ -112,7 +112,6 @@ import com.pulsedrop.app.ui.screens.WebCallScreen
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.SecureFlagPolicy
 import androidx.fragment.app.FragmentActivity
 import com.pulsedrop.app.security.BiometricGate

@@ -1,5 +1,6 @@
 package com.pulsedrop.app.security
 
+import android.annotation.SuppressLint
 import android.os.Build
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
@@ -54,6 +55,9 @@ object BiometricGate {
     /** Whether a negative ("Cancel") button is required for this SDK/authenticator set. */
     fun needsNegativeButton(sdkInt: Int): Boolean = sdkInt < 30
 
+    // WrongConstant: the authenticator set is computed by authenticatorsForSdk()
+    // (unit-tested per API level), so lint cannot see it is a valid @IntDef combo.
+    @SuppressLint("WrongConstant")
     fun authenticate(
         activity: FragmentActivity,
         lockEnabled: Boolean,
