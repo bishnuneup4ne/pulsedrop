@@ -213,5 +213,24 @@ gradle.buildFinished {
       .joinToString(" <- ") { "${it.javaClass.simpleName}: ${it.message}" }
     val escaped = chain.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A").take(4000)
     println("::error title=Build failure::$escaped")
+    // List failing tests from the JUnit XML reports as annotations too.
+    val reports = fileTree(layout.buildDirectory.dir("test-results")) { include("**/TEST-*.xml") }
+    var shown = 0
+    reports.forEach { report ->
+      val text = report.readText()
+      Regex("<testcase name=\"([^\"]+)\" classname=\"([^\"]+)\"[^>]*>(.*?)</testcase>", RegexOption.DOT_MATCHES_ALL)
+        .findAll(text).forEach { tc ->
+          if (tc.groupValues[3].contains("<failure") || tc.groupValues[3].contains("<error")) {
+            if (shown < 30) {
+              val msg = Regex("message=\"([^\"]*)\"").find(tc.groupValues[3])?.groupValues?.get(1) ?: ""
+              val line = "${tc.groupValues[2]}.${tc.groupValues[1]}: $msg"
+                .replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A").take(900)
+              println("::error title=Failing test::$line")
+            }
+            shown++
+          }
+        }
+    }
+    if (shown > 0) println("::error title=Failing tests total::$shown")
   }
 }
