@@ -56,7 +56,10 @@ export function applySecurityHeaders(res: ServerResponse, nonce: string, strictH
 
 export type GuardResult = { ok: true } | { ok: false; code: number; reason: string };
 
-export function checkRequestGuard(req: IncomingMessage, cfg: HttpGuardConfig, csrfToken: string): GuardResult {
+export function checkRequestGuard(
+  req: IncomingMessage, cfg: HttpGuardConfig, csrfToken: string,
+  options: { csrfExempt?: boolean } = {},
+): GuardResult {
   const peerIp = req.socket.remoteAddress ?? '';
   if (!cfg.allowNonLan && !isLanIp(peerIp)) return { ok: false, code: 403, reason: 'NON_LAN_PEER_BLOCKED' };
   const host = (req.headers.host ?? '').toLowerCase();
@@ -65,7 +68,7 @@ export function checkRequestGuard(req: IncomingMessage, cfg: HttpGuardConfig, cs
   // they get the same Origin/CSRF treatment as mutations.
   const isUpgrade = String(req.headers.upgrade ?? '').toLowerCase() === 'websocket';
   if (isUpgrade || (req.method && !['GET', 'HEAD', 'OPTIONS'].includes(req.method))) {
-    if (csrfToken.length < 16) return { ok: false, code: 500, reason: 'CSRF_TOKEN_NOT_CONFIGURED' };
+    if (!options.csrfExempt && csrfToken.length < 16) return { ok: false, code: 500, reason: 'CSRF_TOKEN_NOT_CONFIGURED' };
     const sfs = req.headers['sec-fetch-site'];
     if (sfs && sfs !== 'same-origin' && sfs !== 'none') {
       return { ok: false, code: 403, reason: 'CROSS_SITE_BLOCKED' };
@@ -76,6 +79,7 @@ export function checkRequestGuard(req: IncomingMessage, cfg: HttpGuardConfig, cs
       try { originHost = new URL(origin).host.toLowerCase(); } catch { /* fall through */ }
       if (originHost !== host) return { ok: false, code: 403, reason: 'ORIGIN_MISMATCH' };
     }
+    if (options.csrfExempt) return { ok: true }; // Origin/Sec-Fetch checks above still apply
     const a = Buffer.from(String(req.headers['x-bylane-csrf'] ?? ''), 'utf8');
     const b = Buffer.from(csrfToken, 'utf8');
     if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {

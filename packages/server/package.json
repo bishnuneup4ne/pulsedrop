@@ -1,0 +1,1 @@
+{"description":"ByLane LAN server + client: PIN/QR auth, X-Wing handshake, AEAD chunk transfers (Phase 2)","engines":{"node":">=24.7.0"},"exports":"./src/index.ts","name":"@bylane/server","private":true,"scripts":{"test":"node --test test/*.test.ts"},"type":"module","version":"0.1.0"}
