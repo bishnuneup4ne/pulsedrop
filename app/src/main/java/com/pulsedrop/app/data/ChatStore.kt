@@ -147,10 +147,11 @@ internal fun ChatMessageEntity.toClip() = ClipMessage(
     reaction = reaction,
     reactionBy = reactionSender,
     editedAt = editedAt,
-    readAt = readAt
+    readAt = readAt,
+    senderDeviceId = senderDeviceId
 )
 
-internal fun ClipMessage.toEntity(senderDeviceId: String = "") = ChatMessageEntity(
+internal fun ClipMessage.toEntity() = ChatMessageEntity(
     id = id,
     threadId = threadId,
     sender = sender,

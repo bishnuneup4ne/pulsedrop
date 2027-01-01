@@ -137,11 +137,21 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
      * while the thread is named by the pairing - and only this side can tell the two apart.
      */
     private fun rememberChat(message: ClipMessage, fromPeer: Boolean) {
-        val senderDeviceId =
-            if (fromPeer) peerDeviceIdFor(message.threadId) else pairManager.myDeviceIdOrNull() ?: ""
+        // Authorship travels with the message when the wire carried it (a paired envelope's
+        // authenticated `from`). The thread only identifies the author of a one-to-one and
+        // says nothing in a group, so it is the fallback for a sender that named nobody,
+        // not the source. A browser message resolves to blank, which matches no device.
+        val senderDeviceId = message.senderDeviceId.ifBlank {
+            if (fromPeer) peerDeviceIdFor(message.threadId)
+            else pairManager.myDeviceIdOrNull() ?: ""
+        }
         val displayName = threadDisplayName(message.threadId)
         viewModelScope.launch(Dispatchers.IO) {
-            chatStore.record(message, displayName, countsAsUnread = fromPeer)
+            chatStore.record(
+                message.copy(senderDeviceId = senderDeviceId),
+                displayName,
+                countsAsUnread = fromPeer
+            )
         }
     }
 
