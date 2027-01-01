@@ -14,7 +14,8 @@ export interface AuditEvent {
   ts: string;
   action: 'PAIR_OK' | 'PAIR_FAIL' | 'TRANSFER_DONE' | 'TRANSFER_FAIL'
     | 'SPOOF_BLOCKED' | 'PANIC_WIPE' | 'REVOKE'
-    | 'HANDSHAKE' | 'SAS_CONFIRM' | 'TRANSFER_CANCEL' | 'TEXT_RECEIVED' | 'LOGOUT';
+    | 'HANDSHAKE' | 'SAS_CONFIRM' | 'TRANSFER_CANCEL' | 'TEXT_RECEIVED' | 'LOGOUT'
+    | 'TRANSFER_RESUME' | 'SHARE_DOWNLOAD';
   subjectDigest: string; // salted, truncated — no raw filenames/IPs
   prevHash: string;
   entryHash: string;

@@ -1,0 +1,1 @@
+{"bin":{"bylane":"./src/cli.ts"},"description":"ByLane CLI: serve / send / text / peers / download (Phase 5)","engines":{"node":">=24.7.0"},"exports":"./src/cli.ts","name":"@bylane/cli","private":true,"scripts":{"test":"node --test test/*.test.ts"},"type":"module","version":"0.1.0"}

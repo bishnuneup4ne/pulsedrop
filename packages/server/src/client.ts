@@ -5,7 +5,7 @@ import crypto from 'node:crypto';
 import {
   generateXWingKeyPair, xwingDecapsulate, deriveSessionKeys, transcriptHash,
   generateDualIdentity, signDual, verifyDual, selectFastSuite, suiteById,
-  ChunkEncryptor, encryptChunk, computePairingProof, FLAG_FINAL,
+  ChunkEncryptor, encryptChunk, decryptChunk, computePairingProof, FLAG_FINAL,
   type SuiteSpec, type DualIdentityKeys, type SessionKeys,
 } from '../../core-security/src/index.ts';
 import { requestSignature, uuidToBytes } from './server.ts';
@@ -66,6 +66,28 @@ export class ByLaneClient {
       throw new Error(`${res.status} ${String(err.code ?? 'ERROR')}: ${String(err.message ?? text)}`);
     }
     return json;
+  }
+
+  async #requestRaw(route: string, maxBytes: number): Promise<Buffer> {
+    const headers: Record<string, string> = {};
+    if (this.#cookie) headers.cookie = this.#cookie;
+    if (this.#keys && this.#authed) {
+      headers['x-bylane-auth'] = requestSignature(
+        this.#keys.c2sKey, 'GET', route, Buffer.alloc(0));
+    }
+    const res = await fetch(`${this.#base}${route}`, {
+      method: 'GET', headers, redirect: 'manual',
+      signal: AbortSignal.timeout(120_000),
+    });
+    if (!res.ok) {
+      const text = await res.text();
+      let code = 'ERROR';
+      try { code = String((JSON.parse(text).error ?? {}).code ?? code); } catch { /* keep */ }
+      throw new Error(`${res.status} ${code}`);
+    }
+    const buf = Buffer.from(await res.arrayBuffer());
+    if (buf.length > maxBytes) throw new Error('response too large');
+    return buf;
   }
 
   async handshake(suite?: SuiteSpec): Promise<HandshakeResult> {
@@ -151,14 +173,53 @@ export class ByLaneClient {
     return transferId;
   }
 
-  async sendFiles(
-    files: { relPath: string; data: Buffer }[], chunkSize = 4 * 1024 * 1024,
+  /** Claim a transfer left behind by a previous session/server restart. */
+  async resumeTransfer(transferId: string): Promise<Record<string, unknown>> {
+    this.#requireReady();
+    return this.#request('POST', `/api/v1/transfers/${transferId}/resume`, {});
+  }
+
+  /**
+   * Upload files, optionally resuming an existing transfer (chunks the
+   * server already has are skipped via its bitmap) and/or stopping after
+   * `chunkLimit` chunks per file without completing (interrupted upload).
+   * Returns the transfer status; `transferId` is included for resume.
+   */
+  async uploadFiles(
+    files: { relPath: string; data: Buffer }[],
+    chunkSize = 4 * 1024 * 1024,
+    options: { resumeTransferId?: string; chunkLimit?: number; complete?: boolean } = {},
   ): Promise<Record<string, unknown>> {
     const { suite, keys } = this.#requireReady();
-    const transferId = await this.#createTransfer(files.map((f) => ({
-      relPath: f.relPath, size: f.data.length,
-      sha256: crypto.createHash('sha256').update(f.data).digest('hex'), chunkSize,
-    })));
+    let transferId: string;
+    let doneBitmaps: (Buffer | undefined)[] = [];
+    if (options.resumeTransferId) {
+      transferId = options.resumeTransferId;
+      const status = await this.resumeTransfer(transferId);
+      const remote = status.files as Record<string, unknown>[];
+      if (!Array.isArray(remote) || remote.length !== files.length) {
+        throw new Error('resume manifest mismatch: file count differs');
+      }
+      remote.forEach((f, i) => {
+        if (Number(f.size) !== (files[i]?.data.length ?? -1)
+          || Number(f.chunkSize) !== chunkSize) {
+          throw new Error(`resume manifest mismatch for file ${i} (size/chunkSize)`);
+        }
+      });
+      doneBitmaps = remote.map((f) => Buffer.from(String(f.bitmap ?? ''), 'base64'));
+      if (status.status === 'done') return { ...status, transferId };
+    } else {
+      transferId = await this.#createTransfer(files.map((f) => ({
+        relPath: f.relPath, size: f.data.length,
+        sha256: crypto.createHash('sha256').update(f.data).digest('hex'), chunkSize,
+      })));
+    }
+    const isDone = (fileIdx: number, chunkIdx: number): boolean => {
+      const bm = doneBitmaps[fileIdx];
+      if (!bm) return false;
+      const byte = bm[Math.floor(chunkIdx / 8)] ?? 0;
+      return (byte & (1 << (chunkIdx % 8))) !== 0;
+    };
     for (let fileIdx = 0; fileIdx < files.length; fileIdx++) {
       const data = files[fileIdx]?.data as Buffer;
       const totalChunks = data.length === 0 ? 0 : Math.ceil(data.length / chunkSize);
@@ -167,15 +228,32 @@ export class ByLaneClient {
         suite, direction: 'C2S', transferId: uuidToBytes(transferId),
         epoch: 0, totalChunks: BigInt(totalChunks), fileIndex: fileIdx,
       });
+      let sent = 0;
       for (let i = 0; i < totalChunks; i++) {
+        if (isDone(fileIdx, i)) continue;
+        if (options.chunkLimit !== undefined && sent >= options.chunkLimit) break;
         const slice = data.subarray(i * chunkSize, Math.min(data.length, (i + 1) * chunkSize));
         const frame = enc.encrypt(BigInt(i), Buffer.from(slice), i === totalChunks - 1 ? FLAG_FINAL : 0);
         await this.#request('PUT', `/api/v1/transfers/${transferId}/files/${fileIdx}/chunks/${i}`,
           undefined, frame, 120_000);
+        sent++;
       }
       enc.zeroize();
     }
-    return this.#request('POST', `/api/v1/transfers/${transferId}/complete`, {});
+    if (options.complete === false) {
+      const status = await this.status(transferId);
+      return { ...status, transferId };
+    }
+    const result = await this.#request('POST', `/api/v1/transfers/${transferId}/complete`, {});
+    return { ...result, transferId };
+  }
+
+  sendFiles(
+    files: { relPath: string; data: Buffer }[],
+    chunkSize = 4 * 1024 * 1024,
+    options: { resumeTransferId?: string } = {},
+  ): Promise<Record<string, unknown>> {
+    return this.uploadFiles(files, chunkSize, options);
   }
 
   sendBuffer(relPath: string, data: Buffer, chunkSize = 4 * 1024 * 1024): Promise<Record<string, unknown>> {
@@ -220,6 +298,74 @@ export class ByLaneClient {
       epoch: 0, chunkIndex: 0n, totalChunks: 1n, flags: FLAG_FINAL, fileIndex: 255,
     }, Buffer.from(text, 'utf8'));
     await this.#request('POST', '/api/v1/text', { transferId, frame: frame.toString('base64') });
+  }
+
+  /** Download a host-shared file; SHA-256 verified before it lands. */
+  async download(
+    shareId: string, destPath: string,
+  ): Promise<{ name: string; size: number; sha256: string; destPath: string }> {
+    const { suite, keys } = this.#requireReady();
+    const manifestRes = await this.#request('GET', `/api/v1/shares/${shareId}`);
+    let manifest: Record<string, unknown>;
+    try {
+      const plain = decryptChunk(keys.s2cKey, {
+        suite, direction: 'S2C', transferId: uuidToBytes(shareId),
+        epoch: 0, chunkIndex: 0n, totalChunks: 1n, flags: FLAG_FINAL, fileIndex: 253,
+      }, Buffer.from(String(manifestRes.frame ?? ''), 'base64'));
+      manifest = JSON.parse(plain.toString('utf8')) as Record<string, unknown>;
+    } catch { throw new Error('share manifest did not open'); }
+    const name = String(manifest.name ?? '');
+    const size = Number(manifest.size);
+    const sha256 = String(manifest.sha256 ?? '');
+    const chunkSize = Number(manifest.chunkSize);
+    const totalChunks = Number(manifest.totalChunks);
+    if (!name || !Number.isSafeInteger(size) || size < 0
+      || !/^[0-9a-f]{64}$/.test(sha256)
+      || !Number.isSafeInteger(chunkSize) || chunkSize < 64 * 1024 || chunkSize > 16 * 1024 * 1024
+      || totalChunks !== (size === 0 ? 0 : Math.ceil(size / chunkSize))) {
+      throw new Error('invalid share manifest');
+    }
+    await fs.mkdir(path.dirname(path.resolve(destPath)), { recursive: true });
+    const tmpPath = `${destPath}.bylane-part-${crypto.randomUUID()}`;
+    const handle = await fs.open(tmpPath, 'wx', 0o600);
+    try {
+      if (size > 0) await handle.truncate(size);
+      for (let i = 0; i < totalChunks; i++) {
+        const frame = await this.#requestRaw(
+          `/api/v1/shares/${shareId}/chunks/${i}`, chunkSize + 1024);
+        const plain = decryptChunk(keys.s2cKey, {
+          suite, direction: 'S2C', transferId: uuidToBytes(shareId),
+          epoch: 0, chunkIndex: BigInt(i), totalChunks: BigInt(totalChunks),
+          flags: i === totalChunks - 1 ? FLAG_FINAL : 0, fileIndex: 0,
+        }, frame);
+        const expected = Math.min(chunkSize, size - i * chunkSize);
+        if (plain.length !== expected) throw new Error(`chunk ${i} length mismatch`);
+        await handle.write(plain, 0, plain.length, i * chunkSize);
+      }
+    } catch (err) {
+      await handle.close().catch(() => undefined);
+      await fs.rm(tmpPath, { force: true });
+      throw err;
+    }
+    await handle.close();
+    const hash = crypto.createHash('sha256');
+    for await (const data of createReadStream(tmpPath)) hash.update(data as Buffer);
+    if (hash.digest('hex') !== sha256) {
+      await fs.rm(tmpPath, { force: true });
+      throw new Error('download integrity check failed (SHA-256 mismatch); nothing saved');
+    }
+    // Never overwrite: link fails if dest exists, then drop the temp name.
+    try {
+      await fs.link(tmpPath, destPath);
+    } catch (err) {
+      await fs.rm(tmpPath, { force: true });
+      if ((err as NodeJS.ErrnoException).code === 'EEXIST') {
+        throw new Error(`destination already exists: ${destPath}`);
+      }
+      throw err;
+    }
+    await fs.rm(tmpPath, { force: true });
+    return { name, size, sha256, destPath };
   }
 
   async status(transferId: string): Promise<Record<string, unknown>> {
