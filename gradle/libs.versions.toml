@@ -32,7 +32,7 @@ espressoCore = "3.7.0"
 core = "1.6.1"
 runner = "1.6.2"
 kotlinxCoroutinesTest = "1.11.0"
-robolectric = "4.17"
+robolectric = "4.16.1"
 conscrypt = "2.10.0"
 biometric = "1.1.0"
 
