@@ -70,7 +70,7 @@ internal data class OpenSourceDep(
 internal val OPEN_SOURCE_DEPS: List<OpenSourceDep> = listOf(
     OpenSourceDep("AndroidX Core", "androidx.core:core-ktx", "1.18.0", "Apache-2.0"),
     OpenSourceDep("Activity Compose", "androidx.activity:activity-compose", "1.10.1", "Apache-2.0"),
-    OpenSourceDep("Jetpack Compose & Material 3", "androidx.compose (BOM)", "2024.09.00", "Apache-2.0"),
+    OpenSourceDep("Jetpack Compose & Material 3", "androidx.compose (BOM)", "2026.12.00", "Apache-2.0"),
     OpenSourceDep("Lifecycle", "androidx.lifecycle", "2.8.7", "Apache-2.0"),
     OpenSourceDep("Room", "androidx.room", "2.8.5", "Apache-2.0"),
     OpenSourceDep("Kotlin coroutines", "org.jetbrains.kotlinx:kotlinx-coroutines", "1.11.0", "Apache-2.0"),
