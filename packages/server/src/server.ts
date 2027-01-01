@@ -122,6 +122,10 @@ export class ByLaneServer {
   #pairing: PairingCredentials | undefined;
   #allowedHosts = new Set<string>();
   #pendingTransfers = 0;
+  /** Handshakes that reserved a session slot but have not created the
+   *  session yet. Invariant: #sessions.size + #pendingHandshakes never
+   *  exceeds maxSessions. */
+  #pendingHandshakes = 0;
   #chunkSlots = 8;
   #chunkWaiters: (() => void)[] = [];
   #seenTextFrames = new Set<string>();
@@ -273,6 +277,7 @@ export class ByLaneServer {
   }
 
   #sendError(res: http.ServerResponse, err: unknown): void {
+    if (res.destroyed) return; // client went away (e.g. aborted handshake)
     if (res.headersSent) { res.end(); return; }
     if (err instanceof HttpError) {
       this.#sendJson(res, err.status, { error: { code: err.code, message: err.message, retryable: err.status >= 500 } });
@@ -438,9 +443,34 @@ export class ByLaneServer {
       existing.keys.zeroize();
       this.#sessions.delete(existing.cookieHash);
     }
-    if (this.#sessions.size >= this.#opts.maxSessions) {
+    // Check-and-reserve atomically: no await between the cap check and
+    // taking the reservation, so parallel handshakes cannot all pass the
+    // check before any session exists (the body read and audit log below
+    // are async). The reservation is held across that async work and
+    // released on any failure — bad body/signature, client abort, or the
+    // request timeout destroying the socket mid-body. On success it
+    // converts into the session itself (see #completeHandshake).
+    if (this.#sessions.size + this.#pendingHandshakes >= this.#opts.maxSessions) {
+      // Drain the unread body so the 429 is not clobbered by a socket
+      // reset; the rejected handshake holds no slot while draining.
+      req.resume();
       throw new HttpError(429, 'TOO_MANY_SESSIONS', 'Too many sessions; try again shortly');
     }
+    this.#pendingHandshakes++;
+    let released = false;
+    const releaseSlot = () => {
+      if (!released) { released = true; this.#pendingHandshakes--; }
+    };
+    try {
+      await this.#completeHandshake(req, res, releaseSlot);
+    } finally {
+      releaseSlot();
+    }
+  }
+
+  async #completeHandshake(
+    req: http.IncomingMessage, res: http.ServerResponse, releaseSlot: () => void,
+  ): Promise<void> {
     const body = this.#parseJson(await this.#readBody(req, JSON_LIMIT));
     const suite = suiteById(Number(body.suiteId));
     const initiatorPk = unb64(body.initiatorPk);
@@ -475,7 +505,10 @@ export class ByLaneServer {
       sasConfirmed: !this.#opts.requireSasConfirmation,
       peerIdentity: clientIdentity,
     };
+    // Convert the reservation into the session in the same synchronous
+    // block, so the slot is counted exactly once at all times.
     this.#sessions.set(cookieHash, session);
+    releaseSlot();
     await this.#log('HANDSHAKE', req.socket.remoteAddress ?? 'unknown');
     const respSig = signDual(this.#identity, 'handshake-resp', th);
     this.#sendJson(res, 200, {

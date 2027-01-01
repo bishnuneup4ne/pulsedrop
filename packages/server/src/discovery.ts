@@ -118,8 +118,29 @@ export function instanceName(alias: string): string {
 }
 
 export function hostName(alias: string): string {
-  const label = alias.toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '') || 'bylane';
-  return `${label}.local`;
+  // Linear-time slugify (no regex): alias is peer-controlled input, and the
+  // previous chained replaces were flagged polynomial-ReDoS by CodeQL.
+  // Semantics preserved: lowercase, runs of non-[a-z0-9-] collapse to one
+  // '-', leading/trailing '-' stripped, empty falls back to 'bylane'.
+  const chars: string[] = [];
+  let inInvalidRun = false;
+  for (const ch of alias.toLowerCase()) {
+    const ok = (ch >= 'a' && ch <= 'z') || (ch >= '0' && ch <= '9') || ch === '-';
+    if (ok) {
+      chars.push(ch);
+      inInvalidRun = false;
+    } else if (!inInvalidRun) {
+      chars.push('-');
+      inInvalidRun = true;
+    }
+  }
+  const slug = chars.join('');
+  let start = 0;
+  let end = slug.length;
+  while (start < end && slug[start] === '-') start++;
+  while (end > start && slug[end - 1] === '-') end--;
+  const label = slug.slice(start, end);
+  return `${label || 'bylane'}.local`;
 }
 
 export function firstLanAddress(): string | undefined {

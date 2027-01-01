@@ -1,4 +1,4 @@
-// PulseDrop install stats: one public aggregate read, and one narrow write where a device may
+// ByLane install stats: one public aggregate read, and one narrow write where a device may
 // announce itself exactly once, keyed by an id it generated for that install. A reinstall from
 // the same install is dropped rather than re-counted, and the app never reports on an upgrade.
 const json = (body, status = 200, headers = {}) => Response.json(body, {

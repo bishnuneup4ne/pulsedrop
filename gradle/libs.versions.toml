@@ -3,7 +3,7 @@ agp = "9.4.1"
 kotlin = "2.4.21"
 googleDevtoolsKsp = "2.3.12"
 composeBom = "2024.09.00"
-coreKtx = "1.18.0"
+coreKtx = "1.19.1"
 activityCompose = "1.10.1"
 navigationCompose = "2.8.9"
 lifecycleRuntimeKtx = "2.8.7"
@@ -15,7 +15,7 @@ roomCompiler = "2.8.5"
 coilCompose = "2.7.0"
 okhttp = "5.5.1"
 nanohttpd = "2.3.1"
-bouncycastle = "1.78.1"
+bouncycastle = "1.87"
 zxing = "3.5.4"
 zxingAndroidEmbedded = "4.3.0"
 kotlinxCoroutinesAndroid = "1.11.0"
@@ -26,7 +26,9 @@ espressoCore = "3.7.0"
 core = "1.6.1"
 runner = "1.6.2"
 kotlinxCoroutinesTest = "1.11.0"
-robolectric = "4.16.1"
+robolectric = "4.17"
+conscrypt = "2.10.0"
+biometric = "1.1.0"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -63,6 +65,8 @@ androidx-core = { group = "androidx.test", name = "core", version.ref = "core" }
 androidx-runner = { group = "androidx.test", name = "runner", version.ref = "runner" }
 kotlinx-coroutines-test = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-test", version.ref = "kotlinxCoroutinesTest" }
 robolectric = { group = "org.robolectric", name = "robolectric", version.ref = "robolectric" }
+conscrypt-android = { group = "org.conscrypt", name = "conscrypt-android", version.ref = "conscrypt" }
+androidx-biometric = { group = "androidx.biometric", name = "biometric", version.ref = "biometric" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

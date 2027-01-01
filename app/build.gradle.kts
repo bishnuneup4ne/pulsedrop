@@ -121,6 +121,8 @@ dependencies {
   // and the embedded server is the only way a PC reaches this phone.
   implementation(libs.bcpkix)
   implementation(libs.okhttp)
+  implementation(libs.conscrypt.android)
+  implementation(libs.androidx.biometric)
   implementation(libs.zxing.android.embedded)
   implementation(libs.zxing.core)
   testImplementation(libs.androidx.compose.ui.test.junit4)
@@ -137,6 +139,21 @@ dependencies {
   debugImplementation(libs.androidx.compose.ui.test.manifest)
   debugImplementation(libs.androidx.compose.ui.tooling)
   "ksp"(libs.androidx.room.compiler)
+}
+
+// Keep the bundled conscrypt-android off the host-side unit-test classpaths. It ships
+// Android-ABI native libraries that cannot load on the CI JVM, and its org.conscrypt
+// classes shadow the JVM Conscrypt (conscrypt-openjdk-uber) that Robolectric itself
+// installs as a JCA provider — whichever copy the classloader picks first wins for
+// both, so Robolectric's own provider setup can die with UnsatisfiedLinkError before
+// any test runs, and PulseDropApp.onCreate (instantiated by every Robolectric test)
+// must never try to register the Android build in the JVM-global provider list.
+// Robolectric's copy stays on the test classpath, so org.conscrypt still resolves in
+// tests; the APK and instrumented (androidTest) classpaths are untouched.
+configurations.configureEach {
+  if (name.contains("UnitTest")) {
+    exclude(mapOf("group" to "org.conscrypt", "module" to "conscrypt-android"))
+  }
 }
 
 // Robolectric accumulates every sandbox it builds inside one test JVM; near the tail of the

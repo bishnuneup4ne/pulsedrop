@@ -16,14 +16,14 @@ Everything is non-negotiable only where CI enforces it; the rest is guidance.
 ## Getting set up
 
 ```bash
-git clone https://github.com/pulsedrop/pulsedrop.git   # or your fork
-cd pulsedrop
+git clone https://github.com/bishnuneup4ne/bylane.git   # or your fork
+cd bylane
 echo "sdk.dir=/path/to/Android/Sdk" > local.properties   # git-ignored
 ./gradlew assembleDebug test
 ```
 
 You need JDK 21+ and an Android SDK providing `compileSdk` 37. The Gradle wrapper fetches
-Gradle 9.6.0 itself. A release build needs no keystore — it comes out unsigned.
+Gradle 9.8.2 itself. A release build needs no keystore — it comes out unsigned.
 
 ## The two commands that must pass
 

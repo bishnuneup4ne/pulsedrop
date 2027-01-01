@@ -39,6 +39,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.SecureFlagPolicy
 
 @Composable
 fun PinSecurityDialog(
@@ -59,6 +61,8 @@ fun PinSecurityDialog(
     }
 
     AlertDialog(
+        // The PIN is on screen: no screenshots, no recents thumbnail.
+        properties = DialogProperties(securePolicy = SecureFlagPolicy.SecureOn),
         onDismissRequest = onDismiss,
         shape = RoundedCornerShape(28.dp),
         title = {
@@ -202,6 +206,8 @@ fun PeerPinInputDialog(
     var enteredPin by remember { mutableStateOf("") }
 
     AlertDialog(
+        // The PIN is on screen: no screenshots, no recents thumbnail.
+        properties = DialogProperties(securePolicy = SecureFlagPolicy.SecureOn),
         onDismissRequest = onDismiss,
         shape = RoundedCornerShape(28.dp),
         title = {
