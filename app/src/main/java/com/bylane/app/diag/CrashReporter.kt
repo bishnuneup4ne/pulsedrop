@@ -20,11 +20,11 @@ import java.util.Locale
  * attached to it, so the last act of a dying process writes a report and turns it into a
  * heads-up notification the user can send with one tap.
  *
- * Nothing leaves the device on its own: filing a GitHub issue needs a token, and a token
+ * Nothing leaves the device on its own: filing a GitHub issue needs an account, and a token
  * compiled into an APK is the same key in every copy of a program people install from a
  * link. The notification opens [CrashReportActivity] inside this app, which shows the
- * report and lets the user copy it; no report text is ever put in an intent or a URL, so
- * no other app learns the device facts by claiming a link. The crash also survives on
+ * report; no report text travels in that intent. Only a deliberate tap there opens GitHub's
+ * new-issue form prefilled with a redacted copy for the user to review and submit. The crash also survives on
  * disk, and the next launch offers it again if the shade never got to show it.
  */
 object CrashReporter {

@@ -146,7 +146,7 @@ dependencies {
 // classes shadow the JVM Conscrypt (conscrypt-openjdk-uber) that Robolectric itself
 // installs as a JCA provider — whichever copy the classloader picks first wins for
 // both, so Robolectric's own provider setup can die with UnsatisfiedLinkError before
-// any test runs, and PulseDropApp.onCreate (instantiated by every Robolectric test)
+// any test runs, and ByLaneApp.onCreate (instantiated by every Robolectric test)
 // must never try to register the Android build in the JVM-global provider list.
 // Robolectric's copy stays on the test classpath, so org.conscrypt still resolves in
 // tests; the APK and instrumented (androidTest) classpaths are untouched.

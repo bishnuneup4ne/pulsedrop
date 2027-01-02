@@ -21,7 +21,8 @@ import org.robolectric.annotation.Config
  * was offered the report in the query string, and the browser kept it in history.
  *
  * The invariant now: the notification's intent is an explicit component of this app, carries no
- * URL and no report text, and the screen it opens reads only from `filesDir/crashes`.
+ * URL and no report text, and the screen it opens reads only from `filesDir/crashes`. Report
+ * text may enter a URL only later, on a deliberate tap, redacted — see CrashIssueLinkTest.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])

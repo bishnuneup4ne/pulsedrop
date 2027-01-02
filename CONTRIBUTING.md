@@ -1,4 +1,4 @@
-# Contributing to PulseDrop
+# Contributing to ByLane
 
 Thanks for taking the time. This document covers what a good contribution looks like here.
 Everything is non-negotiable only where CI enforces it; the rest is guidance.
@@ -58,7 +58,7 @@ Prove it against a second implementation rather than against yourself:
    `http://127.0.0.1:8080`, or point a browser at the URL the app prints.
 3. Exercise the flow end to end — pair, send a file, start a call, share the screen. Check the
    user-visible result (received file, safety codes matching on both sides, frames arriving),
-   not just a 2xx response. PulseDrop does not log to logcat, so observe outcomes on screen or
+   not just a 2xx response. ByLane does not log to logcat, so observe outcomes on screen or
    through the `/api/*` responses.
 
 Note that two emulators on one host cannot pair with each other: each sits behind its own SLIRP
