@@ -96,7 +96,7 @@ object LanScanner {
                     ip = ip,
                     port = SCAN_PORT,
                     requiresPin = json.optBoolean("requiresPin", false),
-                    appKind = if (version.startsWith("2")) "LocalDrop" else "web"
+                    appKind = if (PeerCapabilityRegistry.isLocalDropVersion(version)) "LocalDrop" else "web"
                 )
             }
         } catch (e: Exception) {

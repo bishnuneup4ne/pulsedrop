@@ -92,7 +92,8 @@ class PeerCapabilityRegistry {
         }
 
         /** Whether a peer is a ByLane phone (pair-capable) rather than a plain web page. */
-        fun isLocalDropVersion(version: String): Boolean = version.startsWith("2")
+        fun isLocalDropVersion(version: String): Boolean =
+            (version.substringBefore('.').toIntOrNull() ?: 0) >= 2
 
         /** Tolerant read of the additive `"caps"` array; pre-2.1 builds have none. */
         fun capsFromJson(json: JSONArray?): Collection<String>? {
