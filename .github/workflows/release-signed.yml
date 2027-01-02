@@ -66,7 +66,7 @@ jobs:
           apksigner=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -n1)
           aapt2=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -n1)
           "$apksigner" verify --verbose --print-certs "$apk" | tee "$RUNNER_TEMP/certs.txt"
-          grep -F "CN=ByLane, OU=App, O=ByLane, L=Dhaka, ST=Dhaka, C=BD" "$RUNNER_TEMP/certs.txt"
+          grep -F "CN=PulseDrop, OU=App, O=PulseDrop, L=Dhaka, ST=Dhaka, C=BD" "$RUNNER_TEMP/certs.txt"
           badging=$("$aapt2" dump badging "$apk" | head -n1)
           echo "$badging" | grep -F "name='com.pulsedrop.app'"
           echo "$badging" | grep -F "versionName='$EXPECTED_VERSION'"
