@@ -73,7 +73,7 @@ never as "new enough" — a peer that never reported a version gets no capabilit
 is named as such in the UI ("it has not reported a version").
 
 A peer is recognised as a pair-capable ByLane phone rather than a plain web page when its
-version string starts with `"2"`. That single check is load-bearing for discovery, which is why
+version major is 2 or newer (pre-3.0 builds only recognise `"2"`, so update both phones before pairing across the 3.0 bump). That single check is load-bearing for discovery, which is why
 the version in `/api/info` and the version in the build must never disagree — in 1.7 they did,
 and the consequence was that no install could negotiate KDF v2. Both now read
 `BuildConfig.VERSION_NAME`.

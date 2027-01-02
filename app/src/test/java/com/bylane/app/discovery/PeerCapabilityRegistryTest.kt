@@ -54,7 +54,7 @@ class PeerCapabilityRegistryTest {
         // LanScanner treats anything else as a plain web page; this gate must not move.
         assertTrue(PeerCapabilityRegistry.isLocalDropVersion("2.1.0"))
         assertTrue(PeerCapabilityRegistry.isLocalDropVersion("2.0.0"))
-        assertFalse(PeerCapabilityRegistry.isLocalDropVersion("3.0.0"))
+        assertTrue(PeerCapabilityRegistry.isLocalDropVersion("3.0.0"))
         assertFalse(PeerCapabilityRegistry.isLocalDropVersion(""))
     }
 

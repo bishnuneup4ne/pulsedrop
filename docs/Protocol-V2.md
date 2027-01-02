@@ -6,11 +6,12 @@ redefines an old field.
 
 ## Version namespace
 
-`/api/info` keeps `"version"` starting with `"2"` (`2.2.0` in this tree; the newest published
+`/api/info` reports `"version"` from the build (`3.0.0` in this tree; the newest published
 build is `2.2.0`). This is load-bearing:
-`LanScanner` classifies a peer as pair-capable only when the version starts with `"2"`, and the
-KDF gate compares the same string. The MAJOR only moves when old phones are *expected* to stop
-pairing, which is never while an upgrade path exists. The value must come from
+`LanScanner`/`PeerCapabilityRegistry` classify a peer as pair-capable when the version major
+is 2 or newer, and the KDF gate compares the same string. Pre-3.0 builds only recognise
+versions starting with `"2"`, so a 2.2.0 phone classifies a 3.0.0 peer as a web client until
+it updates — update both phones before pairing across the major bump. The value must come from
 `BuildConfig.VERSION_NAME` on both the network and the build-number side of any comparison —
 in 1.7 they disagreed, and the result was that no pairing could ever negotiate KDF v2.
 

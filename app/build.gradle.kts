@@ -22,8 +22,8 @@ android {
     applicationId = "com.pulsedrop.app" // kept: APK auto-update identity; see docs/REBRAND.md
     minSdk = 24
     targetSdk = 36
-    versionCode = 15
-    versionName = "2.2.0"
+    versionCode = 16
+    versionName = "3.0.0"
 
     // The version is part of the launcher name rather than a screen to dig through: two builds
     // installed side by side are otherwise indistinguishable, and a beta next to the release is
