@@ -34,17 +34,17 @@ import java.io.File
 
 /**
  * The screen a crash notification opens. It reads the report from this app's private storage and
- * shows it; the report is never carried in the intent that opened the screen and never put in a URL.
+ * shows it; the report is never carried in the intent that opened the screen.
  *
- * Sending is deliberately two steps: "Copy report" puts the markdown on the clipboard, and "Open
- * GitHub" opens the *empty* new-issue form. That is the difference between a crash report and a link
- * any app claiming `github.com` can read.
+ * Nothing is sent automatically. Only if the user taps "Report on GitHub" does the browser open
+ * GitHub's new-issue form prefilled with a redacted, length-capped copy (see [CrashIssueLink]);
+ * the user reviews and submits it there. "Copy report" and "Share" hand over the full report
+ * through the clipboard / share sheet instead, for anyone who would rather not use a URL.
  */
 class CrashReportActivity : ComponentActivity() {
 
     companion object {
         const val EXTRA_REPORT = "com.bylane.app.extra.CRASH_REPORT"
-        private const val ISSUE_URL = "https://github.com/bishnuneup4ne/bylane/issues/new"
         private const val DIR = "crashes"
 
         /**
@@ -78,7 +78,21 @@ class CrashReportActivity : ComponentActivity() {
                             ?.setPrimaryClip(ClipData.newPlainText("ByLane crash report", markdown))
                         Toast.makeText(this, "Report copied. Paste it into the issue.", Toast.LENGTH_LONG).show()
                     },
-                    onOpenGitHub = { startActivity(Intent(Intent.ACTION_VIEW, ISSUE_URL.toUri())) },
+                    onShare = {
+                        val send = Intent(Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(Intent.EXTRA_SUBJECT, CrashIssueLink.title(markdown))
+                            putExtra(Intent.EXTRA_TEXT, markdown)
+                        }
+                        runCatching { startActivity(Intent.createChooser(send, "Share crash report")) }
+                    },
+                    onOpenGitHub = {
+                        runCatching {
+                            startActivity(Intent(Intent.ACTION_VIEW, CrashIssueLink.url(markdown).toUri()))
+                        }.onFailure {
+                            Toast.makeText(this, "No browser available to open GitHub", Toast.LENGTH_LONG).show()
+                        }
+                    },
                     onDelete = {
                         report.delete()
                         finish()
@@ -93,6 +107,7 @@ class CrashReportActivity : ComponentActivity() {
 private fun CrashReportScreen(
     markdown: String,
     onCopy: () -> Unit,
+    onShare: () -> Unit,
     onOpenGitHub: () -> Unit,
     onDelete: () -> Unit
 ) {
@@ -105,8 +120,9 @@ private fun CrashReportScreen(
         Text("ByLane stopped unexpectedly", style = MaterialTheme.typography.headlineSmall)
         Spacer(Modifier.height(8.dp))
         Text(
-            "This report is stored only on this phone. Copy it and paste it into the issue on " +
-                "GitHub if you want to send it — nothing is sent by itself.",
+            "This report is stored only on this phone — nothing is sent by itself. " +
+                "\"Report on GitHub\" opens a prefilled issue with paths, addresses, PINs and " +
+                "tokens removed; you review and submit it there.",
             style = MaterialTheme.typography.bodyMedium
         )
         Spacer(Modifier.height(12.dp))
@@ -126,7 +142,8 @@ private fun CrashReportScreen(
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
             TextButton(onClick = onDelete) { Text("Delete") }
             TextButton(onClick = onCopy) { Text("Copy report") }
-            Button(onClick = onOpenGitHub) { Text("Open GitHub") }
+            TextButton(onClick = onShare) { Text("Share") }
+            Button(onClick = onOpenGitHub) { Text("Report on GitHub") }
         }
     }
 }

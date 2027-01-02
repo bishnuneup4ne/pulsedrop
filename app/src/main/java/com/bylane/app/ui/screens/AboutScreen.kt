@@ -89,7 +89,8 @@ internal data class AboutLink(val id: String, val label: String, val url: String
 /** Only destinations this project demonstrably owns or that the license files themselves name. */
 internal val ABOUT_LINKS: List<AboutLink> = listOf(
     AboutLink("source", "Source code", "https://github.com/bishnuneup4ne/bylane"),
-    AboutLink("issues", "Report a problem", "https://github.com/bishnuneup4ne/bylane/issues"),
+    AboutLink("releases", "Latest release", "https://github.com/bishnuneup4ne/bylane/releases/latest"),
+    AboutLink("issues", "Report a problem", "https://github.com/bishnuneup4ne/bylane/issues/new"),
     AboutLink("docs", "Documentation", "https://github.com/bishnuneup4ne/bylane/blob/main/docs/Home.md"),
     AboutLink("security", "Security policy", "https://github.com/bishnuneup4ne/bylane/blob/main/SECURITY.md"),
     AboutLink("polyform", "PolyForm Noncommercial 1.0.0 — full text",

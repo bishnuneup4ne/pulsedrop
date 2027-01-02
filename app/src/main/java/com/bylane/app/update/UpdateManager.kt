@@ -188,7 +188,7 @@ class UpdateManager(private val context: Context, private val scope: CoroutineSc
                     }
                     val info = UpdateInfo(
                         versionName = version,
-                        releaseName = json.optString("name", "PulseDrop $version"),
+                        releaseName = json.optString("name", "ByLane $version"),
                         notes = json.optString("body").take(1200),
                         downloadUrl = url,
                         sizeBytes = size
@@ -286,7 +286,7 @@ class UpdateManager(private val context: Context, private val scope: CoroutineSc
 
     private fun apkFile(version: String): File? = try {
         val dir = File(context.getExternalFilesDir(null), "updates").apply { mkdirs() }
-        File(dir, "pulsedrop-$version.apk")
+        File(dir, "bylane-$version.apk")
     } catch (e: Exception) {
         null
     }

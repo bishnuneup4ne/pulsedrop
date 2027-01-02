@@ -40,7 +40,7 @@ The phone hosting the room can be any one phone — nobody else has to start a s
 | Screen share | A 1:1 share to a phone that can display it is encoded by the hardware H.264 block instead of converted to JPEG per frame; everything else keeps the JPEG lane |
 | Browser client | Full responsive web UI served by the phone — upload, files, chats, history and details views |
 | Pairing | ECDH key agreement with a 6-digit safety code you compare out of band; works even when one side runs no server |
-| Versions | Devices exchange their release and capability list at pairing and discovery; features a peer is too old for say "needs PulseDrop 1.6 or newer on <name>" |
+| Versions | Devices exchange their release and capability list at pairing and discovery; features a peer is too old for say "needs ByLane 1.6 or newer on <name>" |
 | Security | Optional 4-digit PIN with per-IP lockout, AES-GCM upload proofs, self-signed LAN TLS, HKDF v2 key derivation for new pairings |
 
 ## Quick start
